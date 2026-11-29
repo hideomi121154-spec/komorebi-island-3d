@@ -48,30 +48,30 @@ function draw(b,pose,lookToward=null,now=0){
  // Tiny boots under a light, rounded body. A single leaf sprout is Moko's signature.
  for(const side of[-1,1]){
   const leg=pose.moving?Math.sin(now*.012+side*1.7)*.075:0;
-  b.sphere(side*.24,.15+Math.max(0,leg),.08,.23,.16,.25,'#97b9a0',5,7);
+  b.sphere(side*.24,.15+Math.max(0,leg),.08,.23,.16,.25,'#97b9a0',8,12;
  }
  b.sphere(0,.63,0,.47,.48,.44,'#f3e9d9',7,10);
  b.sphere(0,1.18,.06,.60,.57,.54,'#fff5e9',8,12);
  // Soft asymmetrical fluffy tufts, distinct from animal ears.
- b.sphere(-.46,1.42,-.10,.24,.23,.22,'#fff7ed',5,8);
- b.sphere(.46,1.36,-.07,.20,.23,.20,'#f8ebdf',5,8);
+ b.sphere(-.46,1.42,-.10,.24,.23,.22,'#fff7ed',8,12;
+ b.sphere(.46,1.36,-.07,.20,.23,.20,'#f8ebdf',8,12;
  for(const side of[-1,1]){
-  b.sphere(side*.48,.69,.18,.19,.27,.22,'#f3e8d8',5,7);
-  b.sphere(side*.22,1.22,.559,.057,.074,.027,'#534f4c',5,7);
-  b.sphere(side*.39,1.07,.525,.14,.075,.034,'#ecbdb1',4,7);
+  b.sphere(side*.48,.69,.18,.19,.27,.22,'#f3e8d8',8,12;
+  b.sphere(side*.22,1.22,.559,.057,.074,.027,'#534f4c',8,12;
+  b.sphere(side*.39,1.07,.525,.14,.075,.034,'#ecbdb1',8,12;
  }
  if(pose.sleepy){
   for(const side of[-1,1])b.box(side*.22,1.22,.589,.16,.022,.022,'#655b55');
  }
- b.sphere(0,1.08,.608,.055,.038,.026,'#a17c71',4,6);
- b.sphere(0,.38,.40,.25,.20,.12,'#c7dcc3',5,7);
+ b.sphere(0,1.08,.608,.055,.038,.026,'#a17c71',8,12;
+ b.sphere(0,.38,.40,.25,.20,.12,'#c7dcc3',8,12;
  // Leaf antenna and a woven sage-colored cross-body bag.
  b.cylinder(0,1.79,-.055,.055,.30,6,'#739b73');
- b.sphere(-.18,1.94,-.03,.24,.085,.12,'#78b78a',5,8);
- b.sphere(.17,2.01,-.035,.22,.075,.11,'#91c79a',5,8);
+ b.sphere(-.18,1.94,-.03,.24,.085,.12,'#78b78a',8,12;
+ b.sphere(.17,2.01,-.035,.22,.075,.11,'#91c79a',8,12;
  b.box(.36,.66,.12,.06,.54,.10,'#9cac86');
- b.sphere(.38,.47,.28,.22,.24,.16,'#83ac8d',5,8);
- b.sphere(.41,.48,.43,.075,.07,.025,'#e8cb93',4,6);
+ b.sphere(.38,.47,.28,.22,.24,.16,'#83ac8d',8,12;
+ b.sphere(.41,.48,.43,.075,.07,.025,'#e8cb93',8,12;
  b.clearTransform();
 }
 window.KomorebiMoko={poseAt,draw,talk,waypoints,nightSpot:NIGHT_SPOT};
