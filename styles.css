@@ -396,3 +396,19 @@
 @media (orientation:portrait) and (max-width:430px){
  #app.battling .battle-hud-top strong,#app.battling .battle-hud-top:after{display:none}
 }
+
+/* Result shot leaves the character's face and motion clear. */
+.battle-result-banner[hidden]{display:none!important}
+#app.battling .battle-result-banner{
+ position:absolute;top:calc(env(safe-area-inset-top) + 76px);left:50%;transform:translateX(-50%);
+ padding:8px 24px 10px;text-align:center;pointer-events:none;white-space:nowrap;
+ color:#fff9e6;background:#365d4ddd;border:1px solid #fff9;border-radius:16px;
+ box-shadow:0 5px 14px #203f3733;animation:battle-result-in .28s ease-out;
+}
+#app.battling .battle-result-banner strong{display:block;font-size:clamp(22px,5vw,36px);letter-spacing:.13em}
+#app.battling .battle-result-banner span{display:block;font-weight:700;font-size:12px;margin-top:3px}
+#app.battling .battle-result-banner[data-kind="lose"]{background:#475970e8;color:#f5f5f1}
+#app.battling.battle-result .battle-hp-grid{visibility:hidden}
+@media(orientation:landscape){#app.battling .battle-result-banner{top:calc(env(safe-area-inset-top) + 48px);left: auto;right:max(20px,env(safe-area-inset-right));transform:none;}}
+@keyframes battle-result-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#app.battling .battle-result-banner{animation:none}}
