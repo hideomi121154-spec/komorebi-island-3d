@@ -23,6 +23,7 @@ const SEA=window.KomorebiSeaLine;
 if(!SEA)throw Error('sealine3d.js is required');
 const LAUNCH_AUDIO=window.KomorebiLaunchAudio||null;
 const BATTLEFX=window.KomorebiBattleEffects||null;
+const BATTLE_AUDIO=window.KomorebiBattleAudio||null;
 const battleFxCanvas=$('battleFxCanvas');
 const battleFxCtx=battleFxCanvas?.getContext?.('2d',{alpha:true})||null;
 const BATTLE=window.KomorebiBattle||{marker:null,drawStatic:()=>{},drawDynamic:()=>{},camera:()=>null};
@@ -1028,11 +1029,19 @@ function stopKartRace(){
  kartPriorView=null;$('redevelopmentViewBtn').classList.toggle('active',overviewMode);nearest=findNearby();setContext();showToast('🌿 こもれび島に戻ったよ');
 }
 
+function updateBattleAudioButton(){
+ const btn=$('battleAudioBtn');if(!btn)return;
+ btn.hidden=!BATTLE_AUDIO;if(!BATTLE_AUDIO)return;
+ const on=BATTLE_AUDIO.enabled();btn.textContent=on?'🔊 音 ON':'🔇 音 OFF';btn.setAttribute('aria-pressed',String(on));
+}
 function tickBattleCinematic(now=performance.now()){
  const session=battleSession?.active?battleSession:null,seq=session?.cinematic;
+ if(!session)return;
+ BATTLE_AUDIO?.tick(seq,now);
  if(!seq||!BATTLEFX)return;
  if(!BATTLEFX.active(seq,now)){
   session.cinematic=null;
+  if(session.result==='win'||session.result==='lose')BATTLE_AUDIO?.result(session.result);
   $('app').classList.remove('vfx-impact');
   updateBattleHud();
   return;
@@ -1110,6 +1119,7 @@ function startIslandBattle(){
    cameraPitch,cameraYaw,cameraZoom,panX:cameraPan.x,panZ:cameraPan.z};
  AIRSHOW?.cancel();
  battleSession=BATTLE.create();
+ BATTLE_AUDIO?.start();updateBattleAudioButton();
  // Do not modify saved world coordinates: the battle is a temporary camera scene.
  paused=true;overviewMode=false;seaLineOverview=false;industrialOverview=false;festivalShow=false;
  cameraPitch=0;cameraYaw=0;cameraZoom=1;cameraPan.x=0;cameraPan.z=0;
@@ -1122,6 +1132,7 @@ function startIslandBattle(){
 }
 function finishIslandBattle(){
  if(!battleSession?.active)return false;
+ BATTLE_AUDIO?.stop();
  const pos=battleBefore;
  battleSession.active=false;battleSession=null;battleBefore=null;$('app').classList.remove('vfx-impact');rebuildWorld();
  $('battleHud').hidden=true;$('app').classList.remove('battling');$('app').classList.remove('battle-animating');
@@ -1459,6 +1470,10 @@ function bindControls(){KART.bindControls(stopKartRace);
  $('battleItemBtn')?.addEventListener('click',()=>battleAction('item'));
  $('battleRunBtn')?.addEventListener('click',()=>{battleAction('flee');finishIslandBattle()});
  $('battleQuitBtn')?.addEventListener('click',finishIslandBattle);
+ $('battleAudioBtn')?.addEventListener('click',()=>{if(!BATTLE_AUDIO)return;BATTLE_AUDIO.setEnabled(!BATTLE_AUDIO.enabled());updateBattleAudioButton()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)BATTLE_AUDIO?.pause();else if(battleSession?.active)BATTLE_AUDIO?.resume()});
+ window.addEventListener('pagehide',()=>BATTLE_AUDIO?.pause());
+ window.addEventListener('pageshow',()=>{if(battleSession?.active)BATTLE_AUDIO?.resume()});
  $('battleEndBtn')?.addEventListener('click',finishIslandBattle);
  document.querySelectorAll('[data-battle-move]').forEach(btn=>btn.addEventListener('click',()=>battleAction(btn.dataset.battleMove)));
  const dirs=document.querySelectorAll('[data-dir]');dirs.forEach(btn=>{const dir=btn.dataset.dir;btn.addEventListener('pointerdown',e=>{e.preventDefault();input[dir]=true;btn.classList.add('pressed');try{btn.setPointerCapture(e.pointerId)}catch{}});const release=e=>{input[dir]=false;btn.classList.remove('pressed')};btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);btn.addEventListener('lostpointercapture',release)});
