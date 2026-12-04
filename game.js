@@ -1028,19 +1028,23 @@ function stopKartRace(){
  kartPriorView=null;$('redevelopmentViewBtn').classList.toggle('active',overviewMode);nearest=findNearby();setContext();showToast('🌿 こもれび島に戻ったよ');
 }
 
-function paintBattleOverlay(now,battleCamera){
- if(!battleFxCtx||!battleFxCanvas||!BATTLEFX)return;
- const width=canvas.clientWidth||window.innerWidth||390,height=canvas.clientHeight||window.innerHeight||844;
- const ratio=Math.min(1.5,window.devicePixelRatio||1),pw=Math.round(width*ratio),ph=Math.round(height*ratio);
- if(battleFxCanvas.width!==pw||battleFxCanvas.height!==ph){battleFxCanvas.width=pw;battleFxCanvas.height=ph}
- battleFxCtx.setTransform(ratio,0,0,ratio,0,0);
+function tickBattleCinematic(now=performance.now()){
  const session=battleSession?.active?battleSession:null,seq=session?.cinematic;
- if(!session){battleFxCtx.clearRect(0,0,width,height);return}
- // Combat effects now live in the 3D arena, not on a screen-space overlay.
- battleFxCtx.clearRect(0,0,width,height);
- if(seq)updateBattleHud();
- $('app').classList.toggle('vfx-impact',BATTLEFX.active(seq,now)&&BATTLEFX.phase(seq,now)==='impact');
- if(seq&&!BATTLEFX.active(seq,now)){session.cinematic=null;$('app').classList.remove('vfx-impact');updateBattleHud()}
+ if(!seq||!BATTLEFX)return;
+ if(!BATTLEFX.active(seq,now)){
+  session.cinematic=null;
+  $('app').classList.remove('vfx-impact');
+  updateBattleHud();
+  return;
+ }
+ // Update only when a visible phase changes, not every animation frame.
+ const t=(now-seq.at)/seq.duration;
+ const phase=[.30,.38,.61,.79,.94].filter(v=>t>=v).length;
+ if(seq.hudPhase!==phase){seq.hudPhase=phase;updateBattleHud()}
+}
+function paintBattleOverlay(now,battleCamera){
+ // Cinematic timing is independent of the optional legacy 2D canvas.
+ tickBattleCinematic(now);
 }
 
 function updateBattleHud(){
@@ -1120,7 +1124,7 @@ function finishIslandBattle(){
  if(!battleSession?.active)return false;
  const pos=battleBefore;
  battleSession.active=false;battleSession=null;battleBefore=null;$('app').classList.remove('vfx-impact');rebuildWorld();
- $('battleHud').hidden=true;$('app').classList.remove('battling','battle-animating');
+ $('battleHud').hidden=true;$('app').classList.remove('battling');$('app').classList.remove('battle-animating');
  $('battleBtn').classList.remove('active');
  paused=false;
  if(pos){
@@ -1502,7 +1506,7 @@ function start(){try{initializeGL();bindControls();syncRealClock();updateHud();s
  if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='airshow'){
   AIRSHOW?.start(performance.now(),12*60,{preview:true,previewElapsed:5200});
  }
- requestAnimationFrame(render);window.__komorebiTest={getState:()=>JSON.parse(JSON.stringify(state)),walkBy:(dx,dz,now=performance.now())=>movePlayer(dx,dz,now),canWalkAt:(x,z,now=performance.now())=>canPlayerWalk(x,z,walkingObstacles(now)),getIslandBounds:()=>({grass:EXPANSION.grass,sand:EXPANSION.sand}),getRedevelopment:()=>({progress:state.redevelopmentProgress,stage:REDEVELOPMENT.stage(state.redevelopmentProgress),overview:overviewMode}),getSeaLine:()=>({island:state.currentIsland,rides:state.seaLineRides,riding:railRide.active,progress:railRide.progress,from:railRide.from,to:railRide.to,panorama:seaLineOverview}),boardTrain:beginSeaJourney,updateTrain:updateSeaRide,moveTo:(x,z)=>{state.x=x;state.z=z;nearest=findNearby();setContext()},interact,saveNow,openPanel,price,vertices:worldVerts,getFestival:()=>({active:festivalShow,pitch:cameraPitch,zoom:cameraZoom}),getAirshow:()=>AIRSHOW?.phase(performance.now()),startAirshow,getCameraMovement:(x,y)=>screenMoveVector(x,y,indoor.room?0:viewHeading()),getCameraHeading:()=>viewHeading(),exitOverviewForMovement:leaveOverviewForMovement,getSpaceport:()=>({bounds:SPACE.bounds,pad:SPACE.pad,phase:SPACE.phase(performance.now()),camera:rocketCameraActive,view:rocketCameraMode,origin:rocketViewOrigin&&{...rocketViewOrigin}}),getDistantRocketPose:(lift,aspect=.5,origin)=>distantRocketSpectatorPose(lift,aspect,origin),getLaunchAudio:()=>({available:!!LAUNCH_AUDIO,enabled:LAUNCH_AUDIO?.enabled?.()??false}),getKart:()=>KART.getState(),startKartRace,stopKartRace,getBattle:()=>battleSession?JSON.parse(JSON.stringify(battleSession)):null,startIslandBattle,finishIslandBattle,battleAction,getIndustry:()=>({factory:INDUSTRY.factory,ship:INDUSTRY.ship,overview:industrialOverview,metrics:INDUSTRY.metrics(performance.now())}),getRenderQuality:()=>renderQuality?.current?.(),getTouchCamera:()=>({yaw:cameraYaw,pitch:cameraPitch,zoom:cameraZoom,pan:{...cameraPan},active:gestures?.isActive?.()||false}),getRocketSpectatorPose:(lift,aspect=.5)=>rocketSpectatorPose(lift,aspect),launchRocket:beginRocketLaunch,getFishingStage:()=>fishing.stage,fishAction,stopFishing,getRoom:()=>indoor.room,enterRoom,leaveRoom,openRoomDialogue,closeRoomDialogue,getNear:()=>findNearby(),getMokoPose:()=>({...mokoPose}),updateMoko,getSpeechActor:()=>speech.actor,updateSpeechPosition,getClock:()=>({day:state.day,dateKey:state.realDateKey,minutes:state.timeMinutes,phase:DAYLIGHT.phaseOf(state.timeMinutes).id}),syncClock:syncRealClock,getWatering:()=>({active:watering.active,index:watering.index}),cropGrowth,plotActionLabel,previewWaterMesh:()=>{const b=new MeshBuilder();window.KomorebiWatering?.draw(b,performance.now()+500,watering,state,farmPlots[watering.index]);return b.toFloat()}};}catch(err){console.error(err);$('loadingBanner').hidden=true;$('errorMessage').hidden=false;$('errorMessage').textContent='⚠️ 3D表示を開始できませんでした。SafariでWeb公開したURLを開いてください。詳細: '+String(err.message||err)}}
+ requestAnimationFrame(render);window.__komorebiTest={getState:()=>JSON.parse(JSON.stringify(state)),walkBy:(dx,dz,now=performance.now())=>movePlayer(dx,dz,now),canWalkAt:(x,z,now=performance.now())=>canPlayerWalk(x,z,walkingObstacles(now)),getIslandBounds:()=>({grass:EXPANSION.grass,sand:EXPANSION.sand}),getRedevelopment:()=>({progress:state.redevelopmentProgress,stage:REDEVELOPMENT.stage(state.redevelopmentProgress),overview:overviewMode}),getSeaLine:()=>({island:state.currentIsland,rides:state.seaLineRides,riding:railRide.active,progress:railRide.progress,from:railRide.from,to:railRide.to,panorama:seaLineOverview}),boardTrain:beginSeaJourney,updateTrain:updateSeaRide,moveTo:(x,z)=>{state.x=x;state.z=z;nearest=findNearby();setContext()},interact,saveNow,openPanel,price,vertices:worldVerts,getFestival:()=>({active:festivalShow,pitch:cameraPitch,zoom:cameraZoom}),getAirshow:()=>AIRSHOW?.phase(performance.now()),startAirshow,getCameraMovement:(x,y)=>screenMoveVector(x,y,indoor.room?0:viewHeading()),getCameraHeading:()=>viewHeading(),exitOverviewForMovement:leaveOverviewForMovement,getSpaceport:()=>({bounds:SPACE.bounds,pad:SPACE.pad,phase:SPACE.phase(performance.now()),camera:rocketCameraActive,view:rocketCameraMode,origin:rocketViewOrigin&&{...rocketViewOrigin}}),getDistantRocketPose:(lift,aspect=.5,origin)=>distantRocketSpectatorPose(lift,aspect,origin),getLaunchAudio:()=>({available:!!LAUNCH_AUDIO,enabled:LAUNCH_AUDIO?.enabled?.()??false}),getKart:()=>KART.getState(),startKartRace,stopKartRace,getBattle:()=>battleSession?JSON.parse(JSON.stringify(battleSession)):null,startIslandBattle,finishIslandBattle,battleAction,tickBattleCinematic,getIndustry:()=>({factory:INDUSTRY.factory,ship:INDUSTRY.ship,overview:industrialOverview,metrics:INDUSTRY.metrics(performance.now())}),getRenderQuality:()=>renderQuality?.current?.(),getTouchCamera:()=>({yaw:cameraYaw,pitch:cameraPitch,zoom:cameraZoom,pan:{...cameraPan},active:gestures?.isActive?.()||false}),getRocketSpectatorPose:(lift,aspect=.5)=>rocketSpectatorPose(lift,aspect),launchRocket:beginRocketLaunch,getFishingStage:()=>fishing.stage,fishAction,stopFishing,getRoom:()=>indoor.room,enterRoom,leaveRoom,openRoomDialogue,closeRoomDialogue,getNear:()=>findNearby(),getMokoPose:()=>({...mokoPose}),updateMoko,getSpeechActor:()=>speech.actor,updateSpeechPosition,getClock:()=>({day:state.day,dateKey:state.realDateKey,minutes:state.timeMinutes,phase:DAYLIGHT.phaseOf(state.timeMinutes).id}),syncClock:syncRealClock,getWatering:()=>({active:watering.active,index:watering.index}),cropGrowth,plotActionLabel,previewWaterMesh:()=>{const b=new MeshBuilder();window.KomorebiWatering?.draw(b,performance.now()+500,watering,state,farmPlots[watering.index]);return b.toFloat()}};}catch(err){console.error(err);$('loadingBanner').hidden=true;$('errorMessage').hidden=false;$('errorMessage').textContent='⚠️ 3D表示を開始できませんでした。SafariでWeb公開したURLを開いてください。詳細: '+String(err.message||err)}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 
