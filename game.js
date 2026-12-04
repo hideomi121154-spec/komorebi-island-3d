@@ -1036,25 +1036,33 @@ function paintBattleOverlay(now,battleCamera){
  battleFxCtx.setTransform(ratio,0,0,ratio,0,0);
  const session=battleSession?.active?battleSession:null,seq=session?.cinematic;
  if(!session){battleFxCtx.clearRect(0,0,width,height);return}
- BATTLEFX.paint(battleFxCtx,now,seq,battleCamera||BATTLE.camera(),BATTLE.marker,width,height,reducedMotion);
+ // Combat effects now live in the 3D arena, not on a screen-space overlay.
+ battleFxCtx.clearRect(0,0,width,height);
+ if(seq)updateBattleHud();
  $('app').classList.toggle('vfx-impact',BATTLEFX.active(seq,now)&&BATTLEFX.phase(seq,now)==='impact');
  if(seq&&!BATTLEFX.active(seq,now)){session.cinematic=null;$('app').classList.remove('vfx-impact');updateBattleHud()}
 }
 
 function updateBattleHud(){
  if(!battleSession?.active)return;
- const s=battleSession,hero=s.team[s.activeIndex],foe=s.foe,ended=s.phase==='end',movesOpen=$('battleMoves').dataset.open==='yes',animating=!!BATTLEFX?.active(s.cinematic,performance.now());
+ const s=battleSession,seq=s.cinematic,animating=!!BATTLEFX?.active(seq,performance.now()),t=animating?Math.max(0,Math.min(1,(performance.now()-seq.at)/seq.duration)):1;
+ const hero=animating&&t<.94&&seq.heroId?s.team.find(p=>p.id===seq.heroId)||s.team[s.activeIndex]:s.team[s.activeIndex],foe=s.foe,ended=s.phase==='end'&&!animating,movesOpen=$('battleMoves').dataset.open==='yes';
+ const support=seq&&['friend','rest','item'].includes(seq.id);
+ const before=seq?.before;
+ const heroHP=animating&&before&&t<.79?(support&&t>.30?seq.heroAfterSupport??hero.hp:before.heroHP):hero.hp;
+ const foeHP=animating&&before&&t<.38?before.foeHP:foe.hp;
  $('battlePlayerName').textContent=hero.icon+' '+hero.name+' Lv.'+hero.level;
  $('battleFoeName').textContent=foe.icon+' '+foe.name+' Lv.'+foe.level;
- $('battlePlayerHP').textContent=hero.hp+' / '+hero.maxHp;
- $('battleFoeHP').textContent=foe.hp+' / '+foe.maxHp;
- $('battlePlayerFill').style.width=(hero.hp/hero.maxHp*100)+'%';
- $('battleFoeFill').style.width=(foe.hp/foe.maxHp*100)+'%';
- $('battlePlayerFill').classList.toggle('low',hero.hp/hero.maxHp<=.3);
- $('battleFoeFill').classList.toggle('low',foe.hp/foe.maxHp<=.3);
- $('battleMessage').textContent=s.log;
- $('battleActions').hidden=ended||movesOpen;
- $('battleMoves').hidden=ended||!movesOpen;
+ $('battlePlayerHP').textContent=heroHP+' / '+hero.maxHp;
+ $('battleFoeHP').textContent=foeHP+' / '+foe.maxHp;
+ $('battlePlayerFill').style.width=(heroHP/hero.maxHp*100)+'%';
+ $('battleFoeFill').style.width=(foeHP/foe.maxHp*100)+'%';
+ $('battlePlayerFill').classList.toggle('low',heroHP/hero.maxHp<=.3);
+ $('battleFoeFill').classList.toggle('low',foeHP/foe.maxHp<=.3);
+ $('battleMessage').textContent=animating?(t<.61?seq.firstMessage:seq.replyMessage||seq.firstMessage):s.log;
+ $('app').classList.toggle('battle-animating',animating);
+ $('battleActions').hidden=ended||movesOpen||animating;
+ $('battleMoves').hidden=ended||!movesOpen||animating;
  $('battleBackBtn').hidden=ended||!movesOpen;
  $('battleEndBtn').hidden=!ended;
  if(ended)$('battleEndBtn').textContent=s.result==='win'?'🏆 勝利！ 島に戻る':'🏝️ 島の散策に戻る';
@@ -1066,6 +1074,7 @@ function updateBattleHud(){
 function battleAction(id){
  const s=battleSession;
  if(!s?.active||s.phase!=='command'||BATTLEFX?.active(s.cinematic,performance.now()))return false;
+ const beforeHero=s.team[s.activeIndex],before={heroHP:beforeHero.hp,foeHP:s.foe.hp,heroId:beforeHero.id};
  let success=false;
  if(id==='friend')success=BATTLE.switchFriend(s);
  else if(id==='item')success=BATTLE.item(s);
@@ -1074,6 +1083,11 @@ function battleAction(id){
  if(!success){updateBattleHud();return false;}
  if(s.effect)s.effect.at=performance.now();
  s.cinematic=id==='flee'?null:BATTLEFX?.create(id,performance.now(),reducedMotion)||null;
+ if(s.cinematic){
+  const hero=id==='friend'?s.team[s.activeIndex]:beforeHero;
+  const parts=s.log.split('　');
+  Object.assign(s.cinematic,{heroId:hero.id,before:{...before,heroHP:id==='friend'?hero.hp:before.heroHP},heroAfterSupport:id==='rest'?Math.min(hero.maxHp,before.heroHP+13):id==='item'?Math.min(hero.maxHp,before.heroHP+18):hero.hp,reply:s.result!=='win',firstMessage:parts[0],replyMessage:parts[1]||''});
+ }
  $('battleMoves').dataset.open='no';
  if(s.phase==='end'&&s.result==='win'){
   state.battleWins=(state.battleWins||0)+1;
@@ -1106,7 +1120,7 @@ function finishIslandBattle(){
  if(!battleSession?.active)return false;
  const pos=battleBefore;
  battleSession.active=false;battleSession=null;battleBefore=null;$('app').classList.remove('vfx-impact');rebuildWorld();
- $('battleHud').hidden=true;$('app').classList.remove('battling');
+ $('battleHud').hidden=true;$('app').classList.remove('battling','battle-animating');
  $('battleBtn').classList.remove('active');
  paused=false;
  if(pos){
