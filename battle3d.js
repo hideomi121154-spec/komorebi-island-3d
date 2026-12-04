@@ -348,22 +348,98 @@ function turned(b,x,z,yaw){
 const spots=()=>({hero:[marker.x-2.25,marker.z+1.65],foe:[marker.x+2.25,marker.z-1.35]});
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
 function fightFrame(s,now){
- const q=s?.cinematic,t=q?clamp((now-q.at)/q.duration):1;
- const support=['item','rest','friend'].includes(q?.id);
- const counter=!!q&&(q.reply!==false)&&s?.result!=='win';
+ const q=s?.cinematic,t=q?clamp((now-q.at)/q.duration):1,id=q?.id;
+ const support=['item','rest','friend'].includes(id),quick=id==='quick',thunder=id==='thunder',burst=id==='burst';
+ const counter=!!q&&q.reply!==false&&s?.result!=='win';
+ const replyKind=q?.replyKind||(s?.turn%3===1?'leaf':'tackle'),leaf=counter&&replyKind==='leaf';
  const path=(a,b,c,d)=>smooth((t-a)/(b-a))*(1-smooth((t-c)/(d-c)));
  const pulse=(a,b)=>t>a&&t<b?Math.sin(Math.PI*(t-a)/(b-a)):0;
- const attack=q&&!support?path(.12,.35,.43,.58):0;
- const reply=counter?path(.63,.78,.84,.98):0;
+ const attack=q&&!support?path(.12,.38,.40,.58):0;
+ const reply=counter?path(.63,.79,.83,.98):0;
  const pos=spots(),hx=pos.hero[0],hz=pos.hero[1],fx=pos.foe[0],fz=pos.foe[1];
  const dx=fx-hx,dz=fz-hz;
- const hStep=(q?.id==='quick'?.74:.28)*attack;
- const heroPose={stride:q&&!support?pulse(.12,.35)+pulse(.43,.58):0,lean:attack,crouch:q&&!support?pulse(.02,.16):0,hit:counter?pulse(.78,.94):0};
- const foePose={stride:counter?pulse(.63,.78)+pulse(.84,.98):0,lean:reply,crouch:counter?pulse(.55,.67):0,hit:q&&!support?pulse(.36,.55):0};
- return {t,q,support,counter,heroPose,foePose,hero:[hx+dx*hStep-dx*.055*pulse(.79,.92),hz+dz*hStep-dz*.055*pulse(.79,.92)],
- foe:[fx-dx*.69*reply+dx*.055*pulse(.36,.51),fz-dz*.69*reply+dz*.055*pulse(.36,.51)],
- hy:.32*pulse(.12,.48)+.16*pulse(.78,.94)+(support?.12*pulse(.08,.45):0),
- fy:.22*pulse(.36,.53)+.30*pulse(.65,.89)};
+ // Tackle crosses the clearing; spark and orb stay at casting range.
+ const hStep=quick?.76*attack:thunder?.045*attack:burst?.09*attack:0;
+ const fStep=leaf?.04*reply:.70*reply;
+ const recoil=counter?.065*pulse(.79,.93):0;
+ const fRecoil=q&&!support?.075*pulse(.38,.55):0;
+ const heroPose={stride:quick?pulse(.12,.38)+pulse(.40,.58):0,lean:attack*(quick?1:.45),crouch:q&&!support?pulse(.02,.19):0,hit:counter?pulse(.79,.94):0};
+ const foePose={stride:counter&&!leaf?pulse(.63,.79)+pulse(.83,.98):0,lean:counter?reply*(leaf?.45:1):0,crouch:counter?pulse(.55,.67):0,hit:q&&!support?pulse(.38,.56):0};
+ return {t,q,support,quick,thunder,burst,counter,leaf,heroPose,foePose,
+ hero:[hx+dx*(hStep-recoil),hz+dz*(hStep-recoil)],
+ foe:[fx+dx*(fRecoil-fStep),fz+dz*(fRecoil-fStep)],
+ hy:(quick?.38:burst?.20:thunder?.08:0)*pulse(.14,.44)+(counter?.18*pulse(.79,.94):0)+(support?.12*pulse(.08,.45):0),
+ fy:(q&&!support?.20*pulse(.38,.55):0)+(counter?(leaf?.10:.32)*pulse(.65,.89):0)};
+}
+// World-space visual effects: thin strips, leaves and trails, no flat overlay.
+function boltStrip(b,a,d,width,col){
+ const dx=d[0]-a[0],dy=d[1]-a[1],dz=d[2]-a[2],n=Math.hypot(dx,dz)||1,px=-dz/n*width,pz=dx/n*width;
+ b.quad([a[0]+px,a[1],a[2]+pz],[d[0]+px,d[1],d[2]+pz],[d[0]-px,d[1],d[2]-pz],[a[0]-px,a[1],a[2]-pz],col);
+ b.quad([a[0],a[1]+width,a[2]],[d[0],d[1]+width,d[2]],[d[0],d[1]-width,d[2]],[a[0],a[1]-width,a[2]],col);
+}
+function particles(b,x,z,k,col,n=12,y=.8){
+ for(let i=0;i<n;i++){
+  const a=i*2.39996,r=.18+k*.9,sz=.04+.045*(1-k);
+  b.sphere(x+Math.cos(a)*r,y+Math.sin(a)*r*.65,z+Math.sin(a*1.8)*r,sz,sz*1.3,sz,col,4,6);
+ }
+}
+function ring(b,x,z,r,y,col){
+ for(let i=0;i<20;i++){
+  const a=i*Math.PI/10,d=a+Math.PI/10;
+  boltStrip(b,[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(d)*r,y,z+Math.sin(d)*r],.025,col);
+ }
+}
+function skillEffects(b,p,now){
+ if(!p.q)return;
+ const t=p.t,[hx,hz]=p.hero,[fx,fz]=p.foe,dx=fx-hx,dz=fz-hz;
+ if(p.quick){
+  // Grounded dust and impact ring; no projectile on physical contact.
+  if(t>.14&&t<.38){for(let i=0;i<6;i++){
+   const k=i/6;b.sphere(hx-dx*k*.25,.08+k*.08,hz-dz*k*.25,.10+k*.13,.07+k*.05,.13+k*.1,'#e2c79a',5,8);
+  }}
+  if(t>=.38&&t<.53){const k=(t-.38)/.15;ring(b,fx,fz,.25+k*1.3,.09,'#fff2cf');particles(b,fx,fz,k,'#eed5ad',12,.55)}
+ }else if(p.thunder){
+  if(t>.03&&t<.27){const k=(t-.03)/.24;
+   for(let i=0;i<7;i++){const a=i*2.399+now*.011,r=.65+.18*k;const x=hx+Math.cos(a)*r,z=hz+Math.sin(a)*r;
+    boltStrip(b,[x,1.1,z],[x+.14*Math.sin(a),1.38,z+.13*Math.cos(a)],.026,'#ffef9b');
+   }
+  }
+  if(t>=.27&&t<.43){
+   const k=clamp((t-.27)/.11),n=8;
+   for(let branch=0;branch<3;branch++){
+    let prev=[hx,1.04,hz];
+    for(let i=1;i<=n;i++){
+     const f=i/n*k,side=Math.sin(i*5.1+branch*2+now*.022)*.19*Math.sin(f*Math.PI);
+     const next=[hx+dx*f+side,1.04+Math.sin(i*3.7+branch)*.21*Math.sin(f*Math.PI),hz+dz*f-side];
+     boltStrip(b,prev,next,branch===0?.047:.025,branch===0?'#fff5b9':'#f3bf50');prev=next;
+    }
+   }
+  }
+  if(t>=.38&&t<.55){const k=(t-.38)/.17;particles(b,fx,fz,k,'#fff3a4',18,1.0);ring(b,fx,fz,.32+k*.9,.08,'#ffdb69')}
+ }else if(p.burst){
+  if(t>.08&&t<.38){
+   const travel=clamp((t-.23)/.15),charge=smooth((t-.08)/.15),x=hx+dx*travel,z=hz+dz*travel,y=1.12+Math.sin(travel*Math.PI)*.42;
+   const r=.12+.22*charge;
+   b.sphere(x,y,z,r,r,r,'#ffecb4',10,14);
+   b.sphere(x,y,z,r*.63,r*.63,r*.63,'#fffdf0',8,10);
+   ring(b,x,z,r+.10,y,'#f8c76b');
+   for(let i=1;i<=5;i++){const q=Math.max(0,travel-i*.07);b.sphere(hx+dx*q,1.12+Math.sin(q*Math.PI)*.42,hz+dz*q,.12*(1-i/7),.10,.10,'#f6d288',5,8)}
+  }
+  if(t>=.38&&t<.55){const k=(t-.38)/.17;ring(b,fx,fz,.35+k*1.45,.20+k*.26,'#ffe6a5');particles(b,fx,fz,k,'#fff0c0',18,1.1)}
+ }else if(p.support&&t<.47){
+  const k=t/.47;ring(b,hx,hz,.5+k*.35,.15+k*.65,'#a7e6b1');particles(b,hx,hz,k,'#bcecc4',10,1);
+ }
+ if(p.counter&&p.leaf&&t>.65&&t<.82){
+  const travel=clamp((t-.65)/.14);
+  for(let i=0;i<7;i++){
+   const k=clamp(travel-i*.045),offset=Math.sin(i*2.399+now*.013)*.32;
+   const x=fx-dx*k+offset,z=fz-dz*k-offset,y=1.1+Math.sin(k*Math.PI)*(.3+i*.05),a=now*.017+i*2.399;
+   const ux=Math.cos(a)*.19,uz=Math.sin(a)*.19;
+   const root=[x-ux,y-.10,z-uz],tip=[x+ux,y+.12,z+uz],l=[x-uz*.65,y+.05,z+ux*.65],r=[x+uz*.65,y-.05,z-ux*.65];
+   b.tri(root,l,tip,'#b0e38b');b.tri(root,tip,r,'#5eb96c');
+  }
+ }
+ if(p.counter&&t>=.79&&t<.94){const k=(t-.79)/.15;particles(b,hx,hz,k,p.leaf?'#a6dc81':'#e9d3ac',12,.8);if(!p.leaf)ring(b,hx,hz,.3+k*1.15,.08,'#f1e4bf')}
 }
 function drawDynamic(b,now,session){
  if(!session?.active){
@@ -381,33 +457,19 @@ function drawDynamic(b,now,session){
  }
  (hero==='lumino'?cloudling:sparky)(turned(b,hx,hz,yaw),hx,p.hy,hz,now,p.heroPose);
  if(!(session.result==='win'&&p.t>.58))leafling(turned(b,fx,fz,yaw+Math.PI),fx,p.fy,fz,now,p.foePose);
- if(!p.q)return;
- const t=p.t,impact=(x,z,k,col)=>{
-  for(let i=0;i<12;i++){
-   const a=i*2.39996,r=.18+k*.9;
-   b.sphere(x+Math.cos(a)*r,.8+Math.sin(a)*r*.8,z+Math.sin(a*1.8)*r,.075,.09,.075,col,4,6);
-  }
- };
- if(p.support&&t<.47)impact(hx,hz,t*2,'#a7ebad');
- else if(!p.support&&p.q.id!=='quick'&&t>.23&&t<.38){
-  const k=(t-.23)/.15,xx=hx+(fx-hx)*k,zz=hz+(fz-hz)*k;
-  b.sphere(xx,1.02+Math.sin(k*Math.PI)*.24,zz,.23,.23,.23,'#ffec9a',7,10);
-  for(let i=1;i<=4;i++)b.sphere(xx-(fx-hx)*i*.018,1.02,zz-(fz-hz)*i*.018,.10,.10,.10,'#edc66a',5,7);
- }
- if(!p.support&&t>.36&&t<.51)impact(fx,fz,(t-.36)/.15,'#fff1c5');
- if(p.counter&&t>.78&&t<.91)impact(hx,hz,(t-.78)/.13,'#9ce1aa');
+ skillEffects(b,p,now);
 }
 function camera(session,now=0){
  const {x,z}=marker,p=fightFrame(session,now);
  const wide=typeof window!=='undefined'&&(window.innerWidth||390)>(window.innerHeight||844);
- // Low diagonal view, attacker close and opponent deeper in the clearing.
  const home=wide?[-4.3,3.5,8.7]:[-3.0,4.4,11.8];
  const attack=p.q&&!p.support?Math.sin(Math.PI*clamp((p.t-.08)/.48)):0;
  const reply=p.counter?Math.sin(Math.PI*clamp((p.t-.60)/.39)):0;
- const weight=Math.max(attack,reply);
- const ex=home[0]+attack*1.25-reply*1.9,ey=home[1]-weight*.65,ez=home[2]-weight*(wide?1.3:.8);
- return {eye:[x+ex,ey,z+ez],center:[x+attack*.65-reply*.45,wide?.80:-.45,z-.15],
- fov:(wide?46:48)-weight*3};
+ const weight=Math.max(attack,reply),side=p.quick?1.75:p.thunder?-.5:1.0;
+ const ex=home[0]+attack*side-reply*(p.leaf?.7:1.9),ey=home[1]-attack*(p.quick?.85:p.thunder?.18:.45)-reply*.55;
+ const ez=home[2]-attack*(p.thunder?.45:wide?1.3:.8)-reply*(wide?1.1:.7);
+ return {eye:[x+ex,ey,z+ez],center:[x+attack*(p.quick?.85:p.thunder?.10:.45)-reply*.45,wide?.80:-.45,z-.15],
+ fov:(wide?46:48)-weight*(p.quick?2:p.thunder?1:4)};
 }
-window.KomorebiBattle={marker,obstacles,moves,create:define,move,switchFriend,item,flee,drawStatic,drawBattleScene,drawDynamic,camera,damage};
+window.KomorebiBattle={marker,obstacles,moves,create:define,move,switchFriend,item,flee,drawStatic,drawBattleScene,drawDynamic,camera,damage,fightFrame};
 })();
