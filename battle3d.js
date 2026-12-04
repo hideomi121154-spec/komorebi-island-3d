@@ -106,38 +106,28 @@ function drawStatic(b){
  b.box(x,.092,z,.085,.017,1.12,'#fff5e3');
 }
 function drawBattleScene(b){
- // Dedicated scenic arena while fighting: the 3D village is deliberately omitted.
- // This avoids the foreground of the island hiding creatures on portrait phones.
- const x=marker.x,z=marker.z;
- b.ellipseDisc(x,-.23,z,14.3,10.5,'#e8d4a5',48);
- b.ellipseDisc(x,-.16,z,13.9,10.1,'#8fcf9c',48);
- b.ellipseDisc(x,-.10,z,10.25,6.0,'#a5d59b',40);
- b.ellipseDisc(x,-.08,z,5.15,3.33,'#dfbd93',38);
- drawStatic(b);
- // Two raised circular platforms keep combatants easy to locate.
- for(const xx of[x-1.88,x+1.85]){
-  b.cylinder(xx,.07,z+.40,1.47,.26,20,'#b4c5a0');
-  b.ellipseDisc(xx,.212,z+.40,1.35,1.12,'#eee6c8',28);
-  b.ellipseDisc(xx,.219,z+.40,1.17,.96,'#d1e9c7',28);
+ const {x,z}=marker;
+ // Continuous grassy terrain and open natural clearing, not separate podiums.
+ b.ellipseDisc(x,-.12,z,36,36,'#75b977',64);
+ b.ellipseDisc(x,-.075,z,12,9,'#88c681',48);
+ b.ellipseDisc(x,-.045,z,6.4,4.5,'#cbb48a',48);
+ b.ellipseDisc(x,-.037,z,5.7,3.9,'#e4c78e',48);
+ for(let i=0;i<54;i++){
+  const a=i*2.39996,r=6.9+(i%5)*1.43;
+  const xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;
+  if(zz>z+2&&xx<x+2)continue; // leave the near camera corridor clear
+  const h=2.1+(i%7)*.18;
+  b.cylinder(xx,h*.45,zz,.19,h*.9,8,'#947657');
+  const colors=['#4b925e','#5eaa67','#78bc72'];
+  b.sphere(xx,h,zz,1.12,.91,1.02,colors[i%3],7,11);
+  b.sphere(xx-.5,h+.3,zz-.25,.79,.73,.77,colors[(i+1)%3],6,10);
+  b.sphere(xx+.57,h+.25,zz+.15,.71,.66,.74,colors[(i+2)%3],6,10);
  }
- // Festival lanterns and spectators on the far side, clear of the combatants.
- for(const xx of[x-7.5,x+7.5]){
-  for(const zz of[z-4.7,z+3.4]){
-   b.cylinder(xx,1.65,zz,.12,3.30,6,'#927e68');
-   b.sphere(xx,3.38,zz,.36,.43,.36,'#fff0b4',6,8);
-   b.cylinder(xx,3.82,zz,.18,.16,6,'#eecb83');
-  }
- }
- for(let i=0;i<8;i++){
-  const xx=x-4.0+i*1.17,zz=z-5.55;
-  b.cylinder(xx,.66,zz,.24,.74,6,['#bba6d4','#87b8cb','#f0bc85','#91bf9f'][i%4]);
-  b.sphere(xx,1.28,zz,.28,.29,.27,'#f4ddbd',5,7);
-  b.sphere(xx,1.53,zz,.31,.13,.29,['#87695d','#b29274','#d0a568'][i%3],5,7);
- }
- for(let i=0;i<30;i++){
-  const xx=x-9.8+(i*1.73)%19.6,zz=z-8.9+(i*3.31)%14.7;
-  if(Math.abs(xx-x)<4.7&&Math.abs(zz-z)<3.3)continue;
-  b.sphere(xx,.19,zz,.14,.12,.13,['#fce8a2','#eac4e2','#fff4e4'][i%3],4,5);
+ for(let i=0;i<120;i++){
+  const a=i*2.39996,r=6.4+(i%13)*.57,xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;
+  if(Math.abs(xx-x)<5.8&&Math.abs(zz-z)<4.3)continue;
+  for(let j=0;j<3;j++)b.tri([xx+j*.09-.06,.015,zz],[xx+j*.09,.18+(i%4)*.035,zz+.045],[xx+j*.09+.06,.015,zz],'#4c9d60');
+  if(i%4===0)b.sphere(xx,.16,zz,.095,.085,.095,['#fff1c5','#f5d1d0','#faf7e4'][i%3],5,7);
  }
 }
 function sphere(b,x,y,z,s,c,lat=5,lon=8){b.sphere(x,y,z,s,s*.88,s,c,lat,lon);}
@@ -307,27 +297,79 @@ function obstacles(now=0){
    {x:x-4.38,z:z-.95,w:.58,d:2.5},{x:x+4.35,z:z-.95,w:.58,d:2.5}]
  };
 }
+// Existing creatures retain their meshes. Rotate local vertices around the body
+// so their gaze and attacks actually point at the other combatant.
+function turned(b,x,z,yaw){
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ const p=(a,h,d)=>[x+(a-x)*c+(d-z)*s,h,z-(a-x)*s+(d-z)*c];
+ return {
+  sphere(a,h,d,rx,ry,rz,col,lat,lon){const q=p(a,h,d);b.sphere(...q,Math.hypot(rx*c,rz*s),ry,Math.hypot(rx*s,rz*c),col,lat,lon)},
+  cylinder(a,h,d,...rest){b.cylinder(...p(a,h,d),...rest)},
+  tri(a,d,e,col){b.tri(p(...a),p(...d),p(...e),col)},
+  quad(a,d,e,f,col){b.quad(p(...a),p(...d),p(...e),p(...f),col)}
+ };
+}
+const spots=()=>({hero:[marker.x-2.25,marker.z+1.65],foe:[marker.x+2.25,marker.z-1.35]});
+const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
+function fightFrame(s,now){
+ const q=s?.cinematic,t=q?clamp((now-q.at)/q.duration):1;
+ const support=['item','rest','friend'].includes(q?.id);
+ const counter=!!q&&(q.reply!==false)&&s?.result!=='win';
+ const path=(a,b,c,d)=>smooth((t-a)/(b-a))*(1-smooth((t-c)/(d-c)));
+ const pulse=(a,b)=>t>a&&t<b?Math.sin(Math.PI*(t-a)/(b-a)):0;
+ const attack=q&&!support?path(.12,.35,.43,.58):0;
+ const reply=counter?path(.63,.78,.84,.98):0;
+ const pos=spots(),hx=pos.hero[0],hz=pos.hero[1],fx=pos.foe[0],fz=pos.foe[1];
+ const dx=fx-hx,dz=fz-hz;
+ const hStep=(q?.id==='quick'?.74:.28)*attack;
+ return {t,q,support,counter,hero:[hx+dx*hStep-dx*.055*pulse(.79,.92),hz+dz*hStep-dz*.055*pulse(.79,.92)],
+ foe:[fx-dx*.69*reply+dx*.055*pulse(.36,.51),fz-dz*.69*reply+dz*.055*pulse(.36,.51)],
+ hy:.32*pulse(.12,.48)+.16*pulse(.78,.94)+(support?.12*pulse(.08,.45):0),
+ fy:.22*pulse(.36,.53)+.30*pulse(.65,.89)};
+}
 function drawDynamic(b,now,session){
- // Characters can be seen sparring when the player walks by;
- // turns and damage only begin when the battle overlay is activated.
- const y=0,p=combatPose(session,now);
- const id=session?.active?session.team[session.activeIndex].id:'pirimo';
- if(id==='lumino')cloudling(b,marker.x-1.88+p.heroX,y+p.heroY,marker.z+.55,now);
- else sparky(b,marker.x-1.88+p.heroX,y+p.heroY,marker.z+.55,now);
- leafling(b,marker.x+1.85+p.foeX,y+p.foeY,marker.z+.27,now);
- trainer(b,now);
- drawSpell3D(b,now,session);
- if(!session?.cinematic)fx(b,session,now);
+ if(!session?.active){
+  const p=combatPose(null,now);
+  sparky(b,marker.x-1.88+p.heroX,p.heroY,marker.z+.55,now);
+  leafling(b,marker.x+1.85+p.foeX,p.foeY,marker.z+.27,now);
+  trainer(b,now);return;
+ }
+ const p=fightFrame(session,now),[hx,hz]=p.hero,[fx,fz]=p.foe;
+ const yaw=Math.atan2(fx-hx,fz-hz);
+ const hero=(p.q&&p.t<.94&&p.q.heroId)||session.team[session.activeIndex].id;
+ for(const [x,z] of [[hx,hz],[fx,fz]]){
+  b.ellipseDisc(x,.008,z,.84,.60,'#b49c74',24);
+  b.ellipseDisc(x,.012,z,.59,.41,'#a99069',24);
+ }
+ (hero==='lumino'?cloudling:sparky)(turned(b,hx,hz,yaw),hx,p.hy,hz,now);
+ if(!(session.result==='win'&&p.t>.58))leafling(turned(b,fx,fz,yaw+Math.PI),fx,p.fy,fz,now);
+ if(!p.q)return;
+ const t=p.t,impact=(x,z,k,col)=>{
+  for(let i=0;i<12;i++){
+   const a=i*2.39996,r=.18+k*.9;
+   b.sphere(x+Math.cos(a)*r,.8+Math.sin(a)*r*.8,z+Math.sin(a*1.8)*r,.075,.09,.075,col,4,6);
+  }
+ };
+ if(p.support&&t<.47)impact(hx,hz,t*2,'#a7ebad');
+ else if(!p.support&&p.q.id!=='quick'&&t>.23&&t<.38){
+  const k=(t-.23)/.15,xx=hx+(fx-hx)*k,zz=hz+(fz-hz)*k;
+  b.sphere(xx,1.02+Math.sin(k*Math.PI)*.24,zz,.23,.23,.23,'#ffec9a',7,10);
+  for(let i=1;i<=4;i++)b.sphere(xx-(fx-hx)*i*.018,1.02,zz-(fz-hz)*i*.018,.10,.10,.10,'#edc66a',5,7);
+ }
+ if(!p.support&&t>.36&&t<.51)impact(fx,fz,(t-.36)/.15,'#fff1c5');
+ if(p.counter&&t>.78&&t<.91)impact(hx,hz,(t-.78)/.13,'#9ce1aa');
 }
 function camera(session,now=0){
- // Fixed portrait stage, subtle reactive shake on impact (not a full-screen strobe).
- const fx=session?.cinematic,t=fx?clamp((now-fx.at)/fx.duration,0,1):1;
- const support=['item','rest','friend'].includes(fx?.id);
- const hit=!support&&t>.51&&t<.70?.085*Math.sin(t*145)*Math.sin(Math.PI*(t-.51)/.19):0;
- const counter=!support&&t>.85&&t<.91?.04*Math.sin(t*100):0;
- return {eye:[marker.x+.12+hit+counter,8.0,marker.z+13.4],
-  center:[marker.x+hit*.7,-2.0,marker.z+.20],
-  fov:!support&&t>.22&&t<.51?42:!support&&t>.51&&t<.70?44:46};
+ const {x,z}=marker,p=fightFrame(session,now);
+ const wide=typeof window!=='undefined'&&(window.innerWidth||390)>(window.innerHeight||844);
+ // Low diagonal view, attacker close and opponent deeper in the clearing.
+ const home=wide?[-4.3,3.5,8.7]:[-3.0,4.4,11.8];
+ const attack=p.q&&!p.support?Math.sin(Math.PI*clamp((p.t-.08)/.48)):0;
+ const reply=p.counter?Math.sin(Math.PI*clamp((p.t-.60)/.39)):0;
+ const weight=Math.max(attack,reply);
+ const ex=home[0]+attack*1.25-reply*1.9,ey=home[1]-weight*.65,ez=home[2]-weight*(wide?1.3:.8);
+ return {eye:[x+ex,ey,z+ez],center:[x+attack*.65-reply*.45,wide?.80:-.45,z-.15],
+ fov:(wide?46:48)-weight*3};
 }
 window.KomorebiBattle={marker,obstacles,moves,create:define,move,switchFriend,item,flee,drawStatic,drawBattleScene,drawDynamic,camera,damage};
 })();
