@@ -135,19 +135,20 @@ function sphere(b,x,y,z,s,c,lat=5,lon=8){b.sphere(x,y,z,s,s*.88,s,c,lat,lon);}
 // Pose is sampled from the same cinematic clock as contact and HP.
 function sparky(b,x,y,z,now,pose={}){
  const stride=pose.stride||0,lean=pose.lean||0,crouch=pose.crouch||0,hit=pose.hit||0;
- const bob=Math.sin(now*.0034)*.035*(1-stride),base=y+bob-crouch*.16;
+ const joy=pose.joy||0,sad=pose.sad||0;
+ const bob=Math.sin(now*.0034)*.035*(1-stride)*(1-sad),base=y+bob-crouch*.16;
  const head=base+.99-lean*.13, hz=z+.40+lean*.22-hit*.12;
  b.sphere(x,base+.63,z-.13,.64,.59,.78,'#edb74e',12,16);
  b.sphere(x,base+.65,z+.29,.44,.43,.43,'#ffe2a0',10,14);
  b.sphere(x,head,hz,.65,.59,.61,'#ffd66c',12,16);
  b.sphere(x,head-.25,hz+.44,.41,.25,.23,'#fff0bf',10,14);
- const blink=now%3400>3260?.18:1,eyeOpen=Math.max(.12,blink*(1-hit*.85));
+ const blink=now%3400>3260?.18:1,eyeOpen=Math.max(.12,blink*(1-hit*.85)*(1-sad*.85));
  for(const d of[-1,1]){
   const swing=Math.sin(now*.019+d*1.57)*stride;
   b.sphere(x+d*.44,base+.28,z-.43-swing*.24,.26,.25,.35,'#dba34b',8,12);
   b.sphere(x+d*.44,y+.13+Math.max(0,-swing)*.23,z-.46-swing*.42,.26,.17,.31,'#f5c45c',8,12);
-  b.sphere(x+d*.39,base+.35,z+.40+swing*.28+lean*.12,.19,.31,.22,'#eeb44c',8,12);
-  b.sphere(x+d*.39,y+.13+Math.max(0,swing)*.26,z+.49+swing*.40+lean*.16,.23,.17,.28,'#ffd677',8,12);
+  b.sphere(x+d*.39,base+.35+joy*.23,z+.40+swing*.28+lean*.12,.19,.31,.22,'#eeb44c',8,12);
+  b.sphere(x+d*.39,y+.13+Math.max(0,swing)*.26+joy*.30,z+.49+swing*.40+lean*.16,.23,.17,.28,'#ffd677',8,12);
   b.sphere(x+d*.42,head+.39,hz-.12,.23,.31,.20,'#edb34e',9,12);
   b.sphere(x+d*.42,head+.41,hz+.035,.13,.19,.08,'#ffe7a9',8,10);
   b.sphere(x+d*.28,head+.10,hz+.48,.135,.16*eyeOpen,.09,'#473835',10,12);
@@ -155,13 +156,13 @@ function sparky(b,x,y,z,now,pose={}){
   b.sphere(x+d*.39,head-.15,hz+.42,.14,.075,.052,'#efab86',8,10);
  }
  b.sphere(x,head-.17,hz+.66,.09,.062,.07,'#855439',8,10);
- b.sphere(x,head-.29,hz+.62,.08,.022,.028,'#9e6848',6,8);
+ b.sphere(x,head-.29,hz+.62,.08,.022+joy*.075,.028,'#9e6848',6,8);
  for(let i=0;i<3;i++){
   const dx=(i-1)*.32,top=head+.72+(i===1?.13:0);
   b.tri([x+dx-.18,head+.26,hz-.33],[x+dx,top,hz-.42-lean*.13],[x+dx+.18,head+.26,hz-.33],'#f9ca58');
   b.tri([x+dx-.18,head+.26,hz-.33],[x+dx,top,hz-.42-lean*.13],[x+dx,head+.30,hz-.55],'#e6a846');
  }
- const wag=Math.sin(now*.006)*.22*(1-stride)+lean*.17;
+ const wag=Math.sin(now*.006)*(.22+joy*.12)*(1-stride)*(1-sad*.9)+lean*.17;
  for(let i=0;i<3;i++)b.sphere(x+wag*(i+1),base+.55+i*.19,z-.76-i*.19,.23-i*.032,.23-i*.025,.26-i*.025,'#eab455',8,12);
  b.sphere(x+wag*3.4,base+1.10,z-1.32,.18,.20,.18,'#ffde83',8,12);
 }
@@ -172,7 +173,7 @@ function leafling(b,x,y,z,now,pose={}){
  b.sphere(x,base+.40,z+.21,.50,.32,.60,'#a5dfb7',10,14);
  b.sphere(x,head,hz,.58,.48,.59,'#72cdb2',12,16);
  b.sphere(x,head-.23,hz+.40,.43,.24,.24,'#b4e6c2',10,14);
- const blink=now%3800>3650?.16:1,open=Math.max(.12,blink*(1-hit*.9));
+ const blink=now%3800>3650?.16:1,open=Math.max(.12,blink*(1-hit*.9)*(1-(pose.sad||0)*.9));
  for(const d of[-1,1]){
   const swing=Math.sin(now*.018+d*1.57)*stride;
   for(const [k,zz] of [[1,.42],[-1,-.50]]){
@@ -187,7 +188,7 @@ function leafling(b,x,y,z,now,pose={}){
  }
  b.sphere(x,head-.11,hz+.64,.10,.06,.06,'#386b59',7,10);
  b.sphere(x,head-.27,hz+.59,.12,.025,.03,'#488b70',6,8);
- const sway=Math.sin(now*.005)*.09+lean*.18+hit*.25;
+ const sway=Math.sin(now*.005)*.09+lean*.18+hit*.25+(pose.sad||0)*.28;
  for(let i=0;i<3;i++){
   const dx=(i-1)*.38,h=base+1.15+i*.08,zz=z-.35-i*.18;
   const root=[x+dx,h,zz],tip=[x+dx*1.6+sway,h+.82+(i===1?.2:0),zz-.31-sway];
@@ -198,15 +199,15 @@ function leafling(b,x,y,z,now,pose={}){
  for(let i=0;i<4;i++)b.sphere(x+sway*i,base+.38+i*.095,z-.88-i*.19,.23-i*.035,.20-i*.024,.24-i*.035,'#58b69b',8,12);
 }
 function cloudling(b,x,y,z,now,pose={}){
- const lean=pose.lean||0,hit=pose.hit||0,bob=Math.sin(now*.003)*.08;
+ const lean=pose.lean||0,hit=pose.hit||0,joy=pose.joy||0,sad=pose.sad||0,bob=Math.sin(now*.003)*.08*(1-sad);
  b.sphere(x,y+.86+bob,z,.72,.57,.69,'#a8d5f7',12,16);
  for(const k of[-1,0,1])b.sphere(x+k*.41,y+1.04+bob,z-.12,.37,.34,.4,'#e4f4ff',9,12);
  for(const d of[-1,1]){
-  b.sphere(x+d*.21,y+1.02+bob,z+.53,.10,.13*(1-hit*.8),.06,'#5c7194',8,12);
+  b.sphere(x+d*.21,y+1.02+bob,z+.53,.10,.13*Math.max(.12,(1-hit*.8)*(1-sad*.9)),.06,'#5c7194',8,12);
   b.sphere(x+d*.20,y+1.07+bob,z+.58,.03,.035,.025,'#ffffff',6,8);
-  b.sphere(x+d*.78,y+.59+bob+Math.sin(now*.012+d)*(.09+lean*.17),z,.40,.19,.22,'#c9e8f9',9,12);
+  b.sphere(x+d*.78,y+.59+bob+Math.sin(now*.012+d)*(.09+lean*.17+joy*.14)+joy*.20,z,.40,.19,.22,'#c9e8f9',9,12);
  }
- b.sphere(x,y+.78+bob,z+.65,.09,.035,.025,'#5c7194',6,8);
+ b.sphere(x,y+.78+bob,z+.65,.09,.035+joy*.07,.025,'#5c7194',6,8);
 }
 function trainer(b,now){
  const x=marker.x+3.6,z=marker.z-1.3;
@@ -335,11 +336,11 @@ function obstacles(now=0){
 }
 // Existing creatures retain their meshes. Rotate local vertices around the body
 // so their gaze and attacks actually point at the other combatant.
-function turned(b,x,z,yaw){
+function turned(b,x,z,yaw,scaleY=1){
  const c=Math.cos(yaw),s=Math.sin(yaw);
- const p=(a,h,d)=>[x+(a-x)*c+(d-z)*s,h,z-(a-x)*s+(d-z)*c];
+ const p=(a,h,d)=>[x+(a-x)*c+(d-z)*s,h*scaleY,z-(a-x)*s+(d-z)*c];
  return {
-  sphere(a,h,d,rx,ry,rz,col,lat,lon){const q=p(a,h,d);b.sphere(...q,Math.hypot(rx*c,rz*s),ry,Math.hypot(rx*s,rz*c),col,lat,lon)},
+  sphere(a,h,d,rx,ry,rz,col,lat,lon){const q=p(a,h,d);b.sphere(...q,Math.hypot(rx*c,rz*s),ry*scaleY,Math.hypot(rx*s,rz*c),col,lat,lon)},
   cylinder(a,h,d,...rest){b.cylinder(...p(a,h,d),...rest)},
   tri(a,d,e,col){b.tri(p(...a),p(...d),p(...e),col)},
   quad(a,d,e,f,col){b.quad(p(...a),p(...d),p(...e),p(...f),col)}
@@ -441,6 +442,24 @@ function skillEffects(b,p,now){
  }
  if(p.counter&&t>=.79&&t<.94){const k=(t-.79)/.15;particles(b,hx,hz,k,p.leaf?'#a6dc81':'#e9d3ac',12,.8);if(!p.leaf)ring(b,hx,hz,.3+k*1.15,.08,'#f1e4bf')}
 }
+// Separate result clock. Retain both characters; the defeated one slumps
+// rather than disappearing. The winner turns toward the camera.
+function resultPose(s,now){
+ const scene=s?.resultScene;
+ if(!scene||now<scene.at)return null;
+ const t=clamp((now-scene.at)/scene.duration),win=scene.kind==='win',reduce=!!scene.reduce;
+ const turn=smooth(t/.42),bounce=reduce?0:(t<.78?Math.abs(Math.sin(t*Math.PI*3))*.46*(1-t*.6):0);
+ return {t,win,turn,bounce,joy:reduce?.45:.48+.42*Math.sin(Math.PI*t),done:t>=1};
+}
+function endingConfetti(b,x,z,t){
+ if(t<.15||t>.83)return;
+ const p=(t-.15)/.68;
+ for(let i=0;i<16;i++){
+  const a=i*2.39996,r=.4+p*(.7+(i%4)*.18),y=1.9+Math.sin(p*Math.PI)*.85-p*.7;
+  const xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r,yy=y+(i%3)*.2;
+  b.tri([xx-.045,yy,zz],[xx+.075,yy+.12,zz+.045],[xx+.045,yy-.06,zz+.065],['#ffe5a1','#b9e3b5','#f6c7b6'][i%3]);
+ }
+}
 function drawDynamic(b,now,session){
  if(!session?.active){
   const p=combatPose(null,now);
@@ -448,21 +467,39 @@ function drawDynamic(b,now,session){
   leafling(b,marker.x+1.85+p.foeX,p.foeY,marker.z+.27,now);
   trainer(b,now);return;
  }
- const p=fightFrame(session,now),[hx,hz]=p.hero,[fx,fz]=p.foe;
+ const p=fightFrame(session,now),ending=resultPose(session,now),[hx,hz]=p.hero,[fx,fz]=p.foe;
  const yaw=Math.atan2(fx-hx,fz-hz);
  const hero=(p.q&&p.t<.94&&p.q.heroId)||session.team[session.activeIndex].id;
- for(const [x,z] of (session.result==='win'&&p.t>.58?[[hx,hz]]:[[hx,hz],[fx,fz]])){
+ const foeDown=session.result==='win'?smooth((p.t-.38)/.24):0;
+ const heroDown=session.result==='lose'?smooth((p.t-.79)/.19):0;
+ // During the result shot focus on the winner on victory, the fallen hero on defeat.
+ const turn=ending?.turn||0,frontYaw=-.16;
+ const facing=yaw+Math.atan2(Math.sin(frontYaw-yaw),Math.cos(frontYaw-yaw))*turn;
+ const foeFacing=yaw+Math.PI;
+ const heroPose={...p.heroPose,sad:heroDown,joy:ending?.win?ending.joy:0};
+ const foePose={...p.foePose,sad:foeDown,joy:ending&&!ending.win?ending.joy:0};
+ for(const [x,z] of [[hx,hz],[fx,fz]]){
   b.ellipseDisc(x,.008,z,.84,.60,'#b49c74',24);
   b.ellipseDisc(x,.012,z,.59,.41,'#a99069',24);
  }
- (hero==='lumino'?cloudling:sparky)(turned(b,hx,hz,yaw),hx,p.hy,hz,now,p.heroPose);
- if(!(session.result==='win'&&p.t>.58))leafling(turned(b,fx,fz,yaw+Math.PI),fx,p.fy,fz,now,p.foePose);
- skillEffects(b,p,now);
+ (hero==='lumino'?cloudling:sparky)(turned(b,hx,hz,facing,1-heroDown*.55),hx,heroDown?0:p.hy+(ending?.win?ending.bounce:0),hz,now,heroPose);
+ leafling(turned(b,fx,fz,foeFacing,1-foeDown*.55),fx,foeDown?0:p.fy+(ending&&!ending.win?ending.bounce*.7:0),fz,now,foePose);
+ if(ending){if(ending.win&&!session.resultScene.reduce)endingConfetti(b,hx,hz,ending.t);}
+ else skillEffects(b,p,now);
 }
 function camera(session,now=0){
  const {x,z}=marker,p=fightFrame(session,now);
  const wide=typeof window!=='undefined'&&(window.innerWidth||390)>(window.innerHeight||844);
  const home=wide?[-4.3,3.5,8.7]:[-3.0,4.4,11.8];
+ const ending=resultPose(session,now);
+ if(ending){
+  const k=ending.turn,[hx,hz]=spots().hero;
+  const targetEye=[hx-.75,ending.win?2.6:2.5,hz+(wide?5.6:7.5)];
+  const targetCenter=[hx,wide?.95:.65,hz];
+  const mix=(a,b)=>a+(b-a)*k;
+  return {eye:[mix(x+home[0],targetEye[0]),mix(home[1],targetEye[1]),mix(z+home[2],targetEye[2])],
+   center:[mix(x,targetCenter[0]),mix(wide?.80:-.45,targetCenter[1]),mix(z-.15,targetCenter[2])],fov:mix(wide?46:48,wide?42:44)};
+ }
  const attack=p.q&&!p.support?Math.sin(Math.PI*clamp((p.t-.08)/.48)):0;
  const reply=p.counter?Math.sin(Math.PI*clamp((p.t-.60)/.39)):0;
  const weight=Math.max(attack,reply),side=p.quick?1.75:p.thunder?-.5:1.0;
@@ -474,5 +511,5 @@ function camera(session,now=0){
  return {eye:[x+ex+impact,ey+impact*.35,z+ez],center:[x+attack*(p.quick?.85:p.thunder?.10:.45)-reply*.45+impact*.4,wide?.80:-.45,z-.15],
  fov:(wide?46:48)-weight*(p.quick?2:p.thunder?1:4)};
 }
-window.KomorebiBattle={marker,obstacles,moves,create:define,move,switchFriend,item,flee,drawStatic,drawBattleScene,drawDynamic,camera,damage,fightFrame};
+window.KomorebiBattle={marker,obstacles,moves,create:define,move,switchFriend,item,flee,drawStatic,drawBattleScene,drawDynamic,camera,damage,fightFrame,resultPose};
 })();
