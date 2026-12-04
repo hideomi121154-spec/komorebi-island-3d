@@ -170,3 +170,27 @@ test('result camera, celebratory pose and collapsed actors persist until leaving
   assert.equal(b.resultPose(s,3700).bounce,0);
  }
 });
+
+test('battle ellipsoid normals are unit length and outward even after rotation',()=>{
+ const game=readFileSync(new URL('../game.js',import.meta.url),'utf8');
+ const a=game.indexOf('const colorCache='),end=game.indexOf('// Legacy tree location',a);
+ const context={clamp:(v,a,b)=>Math.min(b,Math.max(a,v))};
+ runInNewContext(game.slice(a,end)+';globalThis.Mesh=MeshBuilder;',context);
+ const mesh=new context.Mesh(true);
+ mesh.smoothSphere(2,1,-3,.8,.55,1.4,'#b4aa88',10,14,.65);
+ assert.ok(mesh.vertices.length>1000);
+ for(let i=0;i<mesh.vertices.length;i+=9){
+  const [x,y,z,nx,ny,nz]=mesh.vertices.slice(i,i+6);
+  assert.ok(Math.abs(Math.hypot(nx,ny,nz)-1)<1e-8);
+  assert.ok((x-2)*nx+(y-1)*ny+(z+3)*nz>0);
+ }
+ // Non-battle rendering keeps the original geometry mode.
+ const ordinary=new context.Mesh();
+ assert.equal(ordinary.smoothLighting,false);
+});
+test('forest arena has a deterministic dense finite mesh and no island-wide lighting change',()=>{
+ const b=battle(),g=mockMesh(),h=mockMesh();b.drawBattleScene(g);b.drawBattleScene(h);
+ assert.ok(g.draws>1000);assert.equal(g.draws,h.draws);assert.equal(g.invalid,0);
+ const game=readFileSync(new URL('../game.js',import.meta.url),'utf8');
+ assert.match(game,/uniform1f\(uBattleLook,battleSession\?\.active\?1:0\)/);
+});
