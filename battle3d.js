@@ -468,7 +468,10 @@ function camera(session,now=0){
  const weight=Math.max(attack,reply),side=p.quick?1.75:p.thunder?-.5:1.0;
  const ex=home[0]+attack*side-reply*(p.leaf?.7:1.9),ey=home[1]-attack*(p.quick?.85:p.thunder?.18:.45)-reply*.55;
  const ez=home[2]-attack*(p.thunder?.45:wide?1.3:.8)-reply*(wide?1.1:.7);
- return {eye:[x+ex,ey,z+ez],center:[x+attack*(p.quick?.85:p.thunder?.10:.45)-reply*.45,wide?.80:-.45,z-.15],
+ const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+ const jolt=(at,strength)=>{const d=p.t-at;return d>=0&&d<.065?Math.sin(d*130)*Math.exp(-d*46)*strength:0};
+ const impact=p.q&&!reduce?((!p.support?jolt(.38,p.quick?.13:.085):0)+(p.counter?jolt(.79,p.leaf?.06:.12):0)):0;
+ return {eye:[x+ex+impact,ey+impact*.35,z+ez],center:[x+attack*(p.quick?.85:p.thunder?.10:.45)-reply*.45+impact*.4,wide?.80:-.45,z-.15],
  fov:(wide?46:48)-weight*(p.quick?2:p.thunder?1:4)};
 }
 window.KomorebiBattle={marker,obstacles,moves,create:define,move,switchFriend,item,flee,drawStatic,drawBattleScene,drawDynamic,camera,damage,fightFrame};
