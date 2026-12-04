@@ -103,3 +103,24 @@ test('every cinematic phase continues to draw BOTH creatures with finite 3D geom
   for(const v of [...cam.eye,...cam.center])assert.ok(Number.isFinite(v));
  }
 });
+
+test('forest arena is independent of the island and camera moves during attacks',()=>{
+ const b=battle(),scene=mockMesh(),s=b.create();
+ b.drawBattleScene(scene);
+ assert.ok(scene.draws>100);
+ assert.equal(scene.invalid,0);
+ const idle=b.camera(s,0);
+ s.cinematic={id:'quick',at:0,duration:3400,reply:true,heroId:'pirimo'};
+ const attacking=b.camera(s,1000),reply=b.camera(s,2600);
+ assert.notDeepEqual(attacking.eye,idle.eye);
+ assert.notDeepEqual(reply.eye,attacking.eye);
+});
+test('a winning attack does not show a counterattack',()=>{
+ const b=battle(),s=b.create();
+ s.foe.hp=1;
+ b.move(s,'thunder',()=>.5);
+ s.cinematic={id:'thunder',at:0,duration:3400,reply:false,heroId:'pirimo'};
+ const late=b.camera(s,2800);
+ const idle=b.camera(s,3400);
+ assert.deepEqual(late.eye,idle.eye);
+});
