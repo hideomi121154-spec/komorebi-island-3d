@@ -1090,7 +1090,7 @@ function battleAction(id){
  if(s.cinematic){
   const hero=id==='friend'?s.team[s.activeIndex]:beforeHero;
   const parts=s.log.split('　');
-  Object.assign(s.cinematic,{heroId:hero.id,before:{...before,heroHP:id==='friend'?hero.hp:before.heroHP},heroAfterSupport:id==='rest'?Math.min(hero.maxHp,before.heroHP+13):id==='item'?Math.min(hero.maxHp,before.heroHP+18):hero.hp,reply:s.result!=='win',firstMessage:parts[0],replyMessage:parts[1]||''});
+  Object.assign(s.cinematic,{heroId:hero.id,before:{...before,heroHP:id==='friend'?hero.hp:before.heroHP},heroAfterSupport:id==='rest'?Math.min(hero.maxHp,before.heroHP+13):id==='item'?Math.min(hero.maxHp,before.heroHP+18):hero.hp,reply:s.result!=='win',replyKind:s.turn%3===1?'leaf':'tackle',firstMessage:parts[0],replyMessage:parts[1]||''});
  }
  $('battleMoves').dataset.open='no';
  if(s.phase==='end'&&s.result==='win'){
