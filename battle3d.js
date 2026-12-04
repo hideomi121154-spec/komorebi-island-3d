@@ -131,46 +131,82 @@ function drawBattleScene(b){
  }
 }
 function sphere(b,x,y,z,s,c,lat=5,lon=8){b.sphere(x,y,z,s,s*.88,s,c,lat,lon);}
-function sparky(b,x,y,z,now){
- // A golden hedgehog / otter-like spark spirit, with starry quills and antenna,
- // distinct from existing copyrighted game character silhouettes.
- const bob=Math.sin(now*.0034)*.075;
- b.sphere(x,y+.78+bob,z,.78,.75,.69,'#f7ce60',7,10);
- b.sphere(x,y+.52+bob,z+.49,.48,.38,.27,'#ffedb1',5,8);
- for(const dir of[-1,1]){
-  b.sphere(x+dir*.55,y+.24+bob,z+.3,.27,.19,.3,'#dba54e',5,7);
-  b.sphere(x+dir*.38,y+1.04+bob,z+.55,.087,.10,.06,'#383d43',5,7);
-  b.sphere(x+dir*.27,y+.76+bob,z+.645,.13,.08,.05,'#e8a972',4,7);
+// Articulated local-space creatures, with distinct head, torso, paws and tail.
+// Pose is sampled from the same cinematic clock as contact and HP.
+function sparky(b,x,y,z,now,pose={}){
+ const stride=pose.stride||0,lean=pose.lean||0,crouch=pose.crouch||0,hit=pose.hit||0;
+ const bob=Math.sin(now*.0034)*.035*(1-stride),base=y+bob-crouch*.16;
+ const head=base+.99-lean*.13, hz=z+.40+lean*.22-hit*.12;
+ b.sphere(x,base+.63,z-.13,.64,.59,.78,'#edb74e',12,16);
+ b.sphere(x,base+.65,z+.29,.44,.43,.43,'#ffe2a0',10,14);
+ b.sphere(x,head,hz,.65,.59,.61,'#ffd66c',12,16);
+ b.sphere(x,head-.25,hz+.44,.41,.25,.23,'#fff0bf',10,14);
+ const blink=now%3400>3260?.18:1,eyeOpen=Math.max(.12,blink*(1-hit*.85));
+ for(const d of[-1,1]){
+  const swing=Math.sin(now*.019+d*1.57)*stride;
+  b.sphere(x+d*.44,base+.28,z-.43-swing*.24,.26,.25,.35,'#dba34b',8,12);
+  b.sphere(x+d*.44,y+.13+Math.max(0,-swing)*.23,z-.46-swing*.42,.26,.17,.31,'#f5c45c',8,12);
+  b.sphere(x+d*.39,base+.35,z+.40+swing*.28+lean*.12,.19,.31,.22,'#eeb44c',8,12);
+  b.sphere(x+d*.39,y+.13+Math.max(0,swing)*.26,z+.49+swing*.40+lean*.16,.23,.17,.28,'#ffd677',8,12);
+  b.sphere(x+d*.42,head+.39,hz-.12,.23,.31,.20,'#edb34e',9,12);
+  b.sphere(x+d*.42,head+.41,hz+.035,.13,.19,.08,'#ffe7a9',8,10);
+  b.sphere(x+d*.28,head+.10,hz+.48,.135,.16*eyeOpen,.09,'#473835',10,12);
+  b.sphere(x+d*.26,head+.145*eyeOpen,hz+.56,.043,.049*eyeOpen,.024,'#fffdf0',6,8);
+  b.sphere(x+d*.39,head-.15,hz+.42,.14,.075,.052,'#efab86',8,10);
  }
- b.sphere(x,y+.70+bob,z+.74,.11,.08,.08,'#b98247',4,6);
- for(const dx of[-.50,0,.50]){
-  b.tri([x+dx-.23,y+1.22+bob,z-.29],[x+dx,y+1.94+bob,z-.08],[x+dx+.23,y+1.22+bob,z-.29],'#fce07a');
-  b.tri([x+dx-.23,y+1.22+bob,z-.29],[x+dx,y+1.94+bob,z-.08],[x+dx+.23,y+1.22+bob,z-.29],'#f1b74d');
+ b.sphere(x,head-.17,hz+.66,.09,.062,.07,'#855439',8,10);
+ b.sphere(x,head-.29,hz+.62,.08,.022,.028,'#9e6848',6,8);
+ for(let i=0;i<3;i++){
+  const dx=(i-1)*.32,top=head+.72+(i===1?.13:0);
+  b.tri([x+dx-.18,head+.26,hz-.33],[x+dx,top,hz-.42-lean*.13],[x+dx+.18,head+.26,hz-.33],'#f9ca58');
+  b.tri([x+dx-.18,head+.26,hz-.33],[x+dx,top,hz-.42-lean*.13],[x+dx,head+.30,hz-.55],'#e6a846');
  }
- b.cylinder(x,.87+bob,z-.71,.20,1.15,6,'#eec05a',.10);
- b.sphere(x,.3+bob,z+.24,.20,.15,.22,'#f4cd73',4,6);
+ const wag=Math.sin(now*.006)*.22*(1-stride)+lean*.17;
+ for(let i=0;i<3;i++)b.sphere(x+wag*(i+1),base+.55+i*.19,z-.76-i*.19,.23-i*.032,.23-i*.025,.26-i*.025,'#eab455',8,12);
+ b.sphere(x+wag*3.4,base+1.10,z-1.32,.18,.20,.18,'#ffde83',8,12);
 }
-function leafling(b,x,y,z,now){
- const bob=Math.sin(now*.0029+1.4)*.065;
- b.sphere(x,y+.80+bob,z,.89,.64,.93,'#5dc3b3',7,10);
- b.sphere(x,y+1.25+bob,z+.48,.49,.45,.50,'#6dd2bc',6,9);
- for(const dir of[-1,1]){
-  b.sphere(x+dir*.63,y+.26+bob,z+.48,.36,.25,.44,'#419e91',5,7);
-  b.sphere(x+dir*.26,y+1.36+bob,z+.90,.09,.12,.09,'#335d60',5,7);
-  b.tri([x+dir*.23,y+1.67+bob,z-.12],[x+dir*.69,y+2.45+bob,z-.27],[x+dir*.15,y+2.07+bob,z+.44],'#7ac770');
+function leafling(b,x,y,z,now,pose={}){
+ const stride=pose.stride||0,lean=pose.lean||0,crouch=pose.crouch||0,hit=pose.hit||0;
+ const base=y+Math.sin(now*.0029+1.4)*.025-crouch*.18,head=base+1.03-lean*.16,hz=z+.55+lean*.21-hit*.13;
+ b.sphere(x,base+.60,z-.08,.74,.60,.91,'#4daf97',12,16);
+ b.sphere(x,base+.40,z+.21,.50,.32,.60,'#a5dfb7',10,14);
+ b.sphere(x,head,hz,.58,.48,.59,'#72cdb2',12,16);
+ b.sphere(x,head-.23,hz+.40,.43,.24,.24,'#b4e6c2',10,14);
+ const blink=now%3800>3650?.16:1,open=Math.max(.12,blink*(1-hit*.9));
+ for(const d of[-1,1]){
+  const swing=Math.sin(now*.018+d*1.57)*stride;
+  for(const [k,zz] of [[1,.42],[-1,-.50]]){
+   const step=swing*k;
+   b.sphere(x+d*.54,base+.28,z+zz+step*.23,.25,.29,.31,'#419c87',9,12);
+   b.sphere(x+d*.55,y+.14+Math.max(0,step)*.24,z+zz+step*.38+.10,.29,.16,.32,'#66c1a4',9,12);
+   for(const off of[-.10,.10])b.sphere(x+d*.55+off,y+.14+Math.max(0,step)*.24,z+zz+step*.38+.34,.065,.065,.075,'#d0eac0',5,8);
+  }
+  b.sphere(x+d*.27,head+.06,hz+.49,.135,.165*open,.085,'#30564d',10,12);
+  b.sphere(x+d*.25,head+.11*open,hz+.565,.045,.047*open,.023,'#ffffff',6,8);
+  b.sphere(x+d*.40,head-.15,hz+.40,.12,.065,.042,'#c4b99a',7,10);
  }
- for(const k of[-1,0,1]){
-  b.tri([x+k*.38-.31,y+1.44+bob,z-.40],[x+k*.39,y+2.60+bob,z-.48],[x+k*.38+.32,y+1.42+bob,z-.44],'#66bd6a');
+ b.sphere(x,head-.11,hz+.64,.10,.06,.06,'#386b59',7,10);
+ b.sphere(x,head-.27,hz+.59,.12,.025,.03,'#488b70',6,8);
+ const sway=Math.sin(now*.005)*.09+lean*.18+hit*.25;
+ for(let i=0;i<3;i++){
+  const dx=(i-1)*.38,h=base+1.15+i*.08,zz=z-.35-i*.18;
+  const root=[x+dx,h,zz],tip=[x+dx*1.6+sway,h+.82+(i===1?.2:0),zz-.31-sway];
+  const left=[x+dx-.24,h+.43,zz-.12],right=[x+dx+.24,h+.40,zz-.14],ridge=[x+dx+sway*.4,h+.46,zz+.02];
+  b.tri(root,left,ridge,'#78bf56');b.tri(left,tip,ridge,'#8ed06a');
+  b.tri(root,ridge,right,'#4b9b57');b.tri(ridge,tip,right,'#62b35d');
  }
- b.sphere(x,y+1.07+bob,z+1.02,.15,.09,.10,'#b0e9d6',4,6);
+ for(let i=0;i<4;i++)b.sphere(x+sway*i,base+.38+i*.095,z-.88-i*.19,.23-i*.035,.20-i*.024,.24-i*.035,'#58b69b',8,12);
 }
-function cloudling(b,x,y,z,now){
- const bob=Math.sin(now*.003)*.1;
- b.sphere(x,y+.86+bob,z,.72,.57,.69,'#a8d5f7',6,9);
- for(const k of[-1,0,1])b.sphere(x+k*.41,y+1.04+bob,z-.12,.37,.34,.4,'#e4f4ff',5,7);
- b.sphere(x-.21,y+1.02+bob,z+.53,.10,.13,.06,'#5c7194',4,6);
- b.sphere(x+.21,y+1.02+bob,z+.53,.10,.13,.06,'#5c7194',4,6);
- for(const dir of[-1,1])b.sphere(x+dir*.78,y+.59+bob,z,.40,.19,.22,'#c9e8f9',4,6);
+function cloudling(b,x,y,z,now,pose={}){
+ const lean=pose.lean||0,hit=pose.hit||0,bob=Math.sin(now*.003)*.08;
+ b.sphere(x,y+.86+bob,z,.72,.57,.69,'#a8d5f7',12,16);
+ for(const k of[-1,0,1])b.sphere(x+k*.41,y+1.04+bob,z-.12,.37,.34,.4,'#e4f4ff',9,12);
+ for(const d of[-1,1]){
+  b.sphere(x+d*.21,y+1.02+bob,z+.53,.10,.13*(1-hit*.8),.06,'#5c7194',8,12);
+  b.sphere(x+d*.20,y+1.07+bob,z+.58,.03,.035,.025,'#ffffff',6,8);
+  b.sphere(x+d*.78,y+.59+bob+Math.sin(now*.012+d)*(.09+lean*.17),z,.40,.19,.22,'#c9e8f9',9,12);
+ }
+ b.sphere(x,y+.78+bob,z+.65,.09,.035,.025,'#5c7194',6,8);
 }
 function trainer(b,now){
  const x=marker.x+3.6,z=marker.z-1.3;
@@ -322,7 +358,9 @@ function fightFrame(s,now){
  const pos=spots(),hx=pos.hero[0],hz=pos.hero[1],fx=pos.foe[0],fz=pos.foe[1];
  const dx=fx-hx,dz=fz-hz;
  const hStep=(q?.id==='quick'?.74:.28)*attack;
- return {t,q,support,counter,hero:[hx+dx*hStep-dx*.055*pulse(.79,.92),hz+dz*hStep-dz*.055*pulse(.79,.92)],
+ const heroPose={stride:q&&!support?pulse(.12,.35)+pulse(.43,.58):0,lean:attack,crouch:q&&!support?pulse(.02,.16):0,hit:counter?pulse(.78,.94):0};
+ const foePose={stride:counter?pulse(.63,.78)+pulse(.84,.98):0,lean:reply,crouch:counter?pulse(.55,.67):0,hit:q&&!support?pulse(.36,.55):0};
+ return {t,q,support,counter,heroPose,foePose,hero:[hx+dx*hStep-dx*.055*pulse(.79,.92),hz+dz*hStep-dz*.055*pulse(.79,.92)],
  foe:[fx-dx*.69*reply+dx*.055*pulse(.36,.51),fz-dz*.69*reply+dz*.055*pulse(.36,.51)],
  hy:.32*pulse(.12,.48)+.16*pulse(.78,.94)+(support?.12*pulse(.08,.45):0),
  fy:.22*pulse(.36,.53)+.30*pulse(.65,.89)};
@@ -337,12 +375,12 @@ function drawDynamic(b,now,session){
  const p=fightFrame(session,now),[hx,hz]=p.hero,[fx,fz]=p.foe;
  const yaw=Math.atan2(fx-hx,fz-hz);
  const hero=(p.q&&p.t<.94&&p.q.heroId)||session.team[session.activeIndex].id;
- for(const [x,z] of [[hx,hz],[fx,fz]]){
+ for(const [x,z] of (session.result==='win'&&p.t>.58?[[hx,hz]]:[[hx,hz],[fx,fz]])){
   b.ellipseDisc(x,.008,z,.84,.60,'#b49c74',24);
   b.ellipseDisc(x,.012,z,.59,.41,'#a99069',24);
  }
- (hero==='lumino'?cloudling:sparky)(turned(b,hx,hz,yaw),hx,p.hy,hz,now);
- if(!(session.result==='win'&&p.t>.58))leafling(turned(b,fx,fz,yaw+Math.PI),fx,p.fy,fz,now);
+ (hero==='lumino'?cloudling:sparky)(turned(b,hx,hz,yaw),hx,p.hy,hz,now,p.heroPose);
+ if(!(session.result==='win'&&p.t>.58))leafling(turned(b,fx,fz,yaw+Math.PI),fx,p.fy,fz,now,p.foePose);
  if(!p.q)return;
  const t=p.t,impact=(x,z,k,col)=>{
   for(let i=0;i<12;i++){
