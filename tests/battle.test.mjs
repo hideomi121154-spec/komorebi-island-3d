@@ -152,3 +152,21 @@ test('each skill and both counter types have finite geometry throughout their mo
   }
  }
 });
+
+test('result camera, celebratory pose and collapsed actors persist until leaving battle',()=>{
+ const b=battle();
+ for(const kind of ['win','lose']){
+  const s=b.create();s.result=kind;s.phase='end';
+  s.resultScene={kind,at:3400,duration:1800,reduce:false};
+  assert.equal(b.resultPose(s,3399),null);
+  assert.ok(b.resultPose(s,3700).bounce>0);
+  assert.equal(b.resultPose(s,5200).done,true);
+  assert.equal(b.resultPose(s,8000).done,true);
+  assert.notDeepEqual(b.camera(s,3400).eye,b.camera(s,5200).eye);
+  for(const time of [3400,3600,3900,4400,5200,8000]){
+   const g=mockMesh();b.drawDynamic(g,time,s);assert.equal(g.invalid,0);assert.ok(g.draws>35);
+  }
+  s.resultScene.reduce=true;
+  assert.equal(b.resultPose(s,3700).bounce,0);
+ }
+});
