@@ -124,3 +124,31 @@ test('a winning attack does not show a counterattack',()=>{
  const idle=b.camera(s,3400);
  assert.deepEqual(late.eye,idle.eye);
 });
+
+test('physical and ranged attacks have different trajectories and camera compositions',()=>{
+ const b=battle(),at=(id,replyKind,t)=>{
+  const s=b.create();s.cinematic={id,at:0,duration:3400,reply:true,replyKind};
+  return {pose:b.fightFrame(s,t*3400),camera:b.camera(s,t*3400)};
+ };
+ const distance=(a,d)=>Math.hypot(a[0]-d[0],a[1]-d[1]);
+ const start=at('quick','tackle',0).pose;
+ const quick=at('quick','tackle',.38),spark=at('thunder','leaf',.38),orb=at('burst','leaf',.38);
+ assert.ok(distance(quick.pose.hero,start.hero)>3);
+ assert.ok(distance(spark.pose.hero,start.hero)<.4);
+ assert.ok(distance(orb.pose.hero,start.hero)<.6);
+ assert.notDeepEqual(quick.camera.eye,spark.camera.eye);
+ assert.notDeepEqual(spark.camera.eye,orb.camera.eye);
+ assert.ok(distance(at('quick','tackle',.79).pose.foe,start.foe)>3);
+ assert.ok(distance(at('quick','leaf',.79).pose.foe,start.foe)<.4);
+});
+test('each skill and both counter types have finite geometry throughout their motion',()=>{
+ const b=battle();
+ for(const id of ['quick','thunder','burst','rest','friend','item']){
+  for(const replyKind of ['leaf','tackle']){
+   const s=b.create();s.cinematic={id,replyKind,reply:true,at:0,duration:3400};
+   for(let t=0;t<=3400;t+=100){
+    const g=mockMesh();b.drawDynamic(g,t,s);assert.equal(g.invalid,0,id+' '+replyKind+' '+t);
+   }
+  }
+ }
+});
