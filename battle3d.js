@@ -107,27 +107,56 @@ function drawStatic(b){
 }
 function drawBattleScene(b){
  const {x,z}=marker;
- // Continuous grassy terrain and open natural clearing, not separate podiums.
- b.ellipseDisc(x,-.12,z,36,36,'#75b977',64);
- b.ellipseDisc(x,-.075,z,12,9,'#88c681',48);
- b.ellipseDisc(x,-.045,z,6.4,4.5,'#cbb48a',48);
- b.ellipseDisc(x,-.037,z,5.7,3.9,'#e4c78e',48);
- for(let i=0;i<54;i++){
-  const a=i*2.39996,r=6.9+(i%5)*1.43;
-  const xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;
-  if(zz>z+2&&xx<x+2)continue; // leave the near camera corridor clear
-  const h=2.1+(i%7)*.18;
-  b.cylinder(xx,h*.45,zz,.19,h*.9,8,'#947657');
-  const colors=['#4b925e','#5eaa67','#78bc72'];
-  b.sphere(xx,h,zz,1.12,.91,1.02,colors[i%3],7,11);
-  b.sphere(xx-.5,h+.3,zz-.25,.79,.73,.77,colors[(i+1)%3],6,10);
-  b.sphere(xx+.57,h+.25,zz+.15,.71,.66,.74,colors[(i+2)%3],6,10);
+ // Tiled ground avoids huge triangles clipping near the camera in fallback mode.
+ const hash=i=>{const v=Math.sin(i*127.1+31.7)*43758.5453;return v-Math.floor(v)};
+ const grass=['#83b77b','#86bc7e','#81b57a','#88bd80'],dirt=['#cbb58c','#cdb990','#d0bb92','#d2be96'];
+ const tile=1.8;
+ for(let i=-12;i<12;i++)for(let j=-12;j<12;j++){
+  const xx=x+i*tile,zz=z+j*tile;
+  b.quad([xx,-.12,zz],[xx,-.12,zz+tile],[xx+tile,-.12,zz+tile],[xx+tile,-.12,zz],grass[Math.floor(hash(i*53+j)*4)]);
  }
- for(let i=0;i<120;i++){
-  const a=i*2.39996,r=6.4+(i%13)*.57,xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;
-  if(Math.abs(xx-x)<5.8&&Math.abs(zz-z)<4.3)continue;
-  for(let j=0;j<3;j++)b.tri([xx+j*.09-.06,.015,zz],[xx+j*.09,.18+(i%4)*.035,zz+.045],[xx+j*.09+.06,.015,zz],'#4c9d60');
-  if(i%4===0)b.sphere(xx,.16,zz,.095,.085,.095,['#fff1c5','#f5d1d0','#faf7e4'][i%3],5,7);
+ // An irregular clearing with a softly mottled edge, rather than concentric podiums.
+ const N=64;
+ const point=(i,r,y)=>{const a=i*Math.PI*2/N,k=1+.05*Math.sin(a*5)+.035*Math.cos(a*9);return[x+Math.cos(a)*6.0*k*r,y,z+Math.sin(a)*4.25*k*r]};
+ for(let i=0;i<N;i++){
+  const j=(i+1)%N;
+  b.tri([x,-.04,z],point(j,.72,-.04),point(i,.72,-.04),dirt[1]);
+  b.quad(point(i,.72,-.04),point(j,.72,-.04),point(j,.92,-.065),point(i,.92,-.065),dirt[Math.floor(hash(i+100)*4)]);
+  b.quad(point(i,.92,-.065),point(j,.92,-.065),point(j,1.12,-.10),point(i,1.12,-.10),['#b5bc85','#b9bd8a','#aab880'][i%3]);
+ }
+ // Layered forest: trunks, branches, crowns and low shrubs, with a clear camera lane.
+ for(let i=0;i<48;i++){
+  const a=i*2.39996,r=7.5+(i%5)*1.6,xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;
+  if(zz>z+2)continue;
+  const h=2.3+hash(i+400)*1.8,w=.78+hash(i+500)*.5;
+  b.ellipseDisc(xx,-.095,zz,w*.95,w*.75,'#6d9a62',20);
+  b.cylinder(xx,h*.43,zz,.17+w*.055,h*.86,9,'#8d7054',.12);
+  const colors=['#44875b','#569963','#65a96b','#7ab477'];
+  b.sphere(xx,h,zz,w*1.08,w*.98,w,colors[i%4],8,12);
+  b.sphere(xx-w*.65,h+.12,zz-.25,w*.76,w*.72,w*.73,colors[(i+1)%4],7,10);
+  b.sphere(xx+w*.58,h+.45,zz+.12,w*.77,w*.8,w*.72,colors[(i+2)%4],7,10);
+  b.sphere(xx,h+.72,zz-.28,w*.69,w*.58,w*.65,colors[(i+3)%4],7,10);
+ }
+ for(let i=0;i<34;i++){
+  const a=i*2.39996,r=6.5+(i%5)*.9,xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;
+  if(zz>z+2)continue;
+  const w=.26+hash(i+610)*.38;
+  b.sphere(xx,w*.55,zz,w,w*.68,w*.85,['#639f65','#76ae6e','#8bb67a'][i%3],6,9);
+ }
+ // Small grass tufts, pebble clusters and wildflowers frame the playable clearing.
+ for(let i=0;i<200;i++){
+  const a=i*2.39996,r=5.8+hash(i+700)*7.2,xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;
+  if(((xx-x)/6.0)**2+((zz-z)/4.25)**2<1.05)continue;
+  for(let j=0;j<3;j++){
+   const h=.13+hash(i*3+j+800)*.18,dx=(j-1)*.075;
+   b.tri([xx+dx-.045,-.08,zz],[xx+dx+.065,h,zz-.045],[xx+dx+.045,-.08,zz+.035],['#58995c','#72ab6b','#93bc7b'][j]);
+  }
+  if(i%7===0)b.sphere(xx,.10,zz,.075,.065,.075,['#fff1bf','#efc4c9','#e9e5ce'][i%3],5,7);
+  if(i%17===0)b.sphere(xx,-.04,zz,.19,.13,.14,'#a4a38a',5,7);
+ }
+ for(let i=0;i<30;i++){
+  const a=i*2.39996,r=.75+hash(i+900)*4.8,xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r*.63;
+  if(i%4===0)b.ellipseDisc(xx,-.034,zz,.10,.07,'#c3ad83',8);
  }
 }
 function sphere(b,x,y,z,s,c,lat=5,lon=8){b.sphere(x,y,z,s,s*.88,s,c,lat,lon);}
@@ -340,7 +369,7 @@ function turned(b,x,z,yaw,scaleY=1){
  const c=Math.cos(yaw),s=Math.sin(yaw);
  const p=(a,h,d)=>[x+(a-x)*c+(d-z)*s,h*scaleY,z-(a-x)*s+(d-z)*c];
  return {
-  sphere(a,h,d,rx,ry,rz,col,lat,lon){const q=p(a,h,d);b.sphere(...q,Math.hypot(rx*c,rz*s),ry*scaleY,Math.hypot(rx*s,rz*c),col,lat,lon)},
+  sphere(a,h,d,rx,ry,rz,col,lat,lon){const q=p(a,h,d);if(b.smoothLighting&&typeof b.smoothSphere==='function')b.smoothSphere(...q,rx,ry*scaleY,rz,col,lat,lon,yaw);else b.sphere(...q,Math.hypot(rx*c,rz*s),ry*scaleY,Math.hypot(rx*s,rz*c),col,lat,lon)},
   cylinder(a,h,d,...rest){b.cylinder(...p(a,h,d),...rest)},
   tri(a,d,e,col){b.tri(p(...a),p(...d),p(...e),col)},
   quad(a,d,e,f,col){b.quad(p(...a),p(...d),p(...e),p(...f),col)}
@@ -478,9 +507,13 @@ function drawDynamic(b,now,session){
  const foeFacing=yaw+Math.PI;
  const heroPose={...p.heroPose,sad:heroDown,joy:ending?.win?ending.joy:0};
  const foePose={...p.foePose,sad:foeDown,joy:ending&&!ending.win?ending.joy:0};
- for(const [x,z] of [[hx,hz],[fx,fz]]){
-  b.ellipseDisc(x,.008,z,.84,.60,'#b49c74',24);
-  b.ellipseDisc(x,.012,z,.59,.41,'#a99069',24);
+ const heights=[heroDown?0:p.hy+(ending?.win?ending.bounce:0),foeDown?0:p.fy+(ending&&!ending.win?ending.bounce*.7:0)];
+ for(const [i,[x,z]] of [[hx,hz],[fx,fz]].entries()){
+  const h=heights[i],spread=1+h*.22;
+  // Soft contact-shadow approximation, offset away from the warm key light.
+  const sx=x+.15+h*.20,sz=z-.12-h*.12;
+  const colors=h>.18?['#cdb88f','#c5b18a','#beaa83','#b7a37e']:['#c9b38a','#bca67f','#ad9775','#9e896b'];
+  for(let k=0;k<4;k++)b.ellipseDisc(sx,.002+k*.003,sz,(.99-k*.17)*spread,(.67-k*.115)*spread,colors[k],28);
  }
  (hero==='lumino'?cloudling:sparky)(turned(b,hx,hz,facing,1-heroDown*.55),hx,heroDown?0:p.hy+(ending?.win?ending.bounce:0),hz,now,heroPose);
  leafling(turned(b,fx,fz,foeFacing,1-foeDown*.55),fx,foeDown?0:p.fy+(ending&&!ending.win?ending.bounce*.7:0),fz,now,foePose);
