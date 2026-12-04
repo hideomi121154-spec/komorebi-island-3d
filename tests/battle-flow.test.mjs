@@ -53,6 +53,9 @@ test('live island battle starts from visible button and 3D command UI, wins rewa
  assert.equal(node('battleBackBtn').hidden,false);
  assert.equal(api.battleAction('thunder'),true);
  assert.ok(api.getBattle().foe.hp<s.foe.hp);
+ assert.equal(node('battleFoeHP').textContent,'52 / 52','HP is unchanged visually until contact');
+ clock(1500);api.tickBattleCinematic();
+ assert.equal(node('battleFoeHP').textContent,api.getBattle().foe.hp+' / 52');
  assert.equal(api.battleAction('thunder'),false,'rapid taps cannot skip the attack animation');
  clock(3501);
  assert.equal(api.battleAction('thunder'),true);
@@ -63,7 +66,11 @@ test('live island battle starts from visible button and 3D command UI, wins rewa
  assert.equal(s.phase,'end');
  assert.equal(api.getState().coins,coins+60);
  assert.equal(api.getState().battleWins,1);
+ assert.equal(node('battleEndBtn').hidden,true,'victory button waits until the winning cinematic ends');
+ clock(10403);
+ api.tickBattleCinematic();
  assert.equal(node('battleEndBtn').hidden,false);
+ assert.equal(node('app').classList.contains('battle-animating'),false);
  assert.equal(api.battleAction('thunder'),false,'victory cannot pay again');
  node('battleEndBtn')._handlers.get('click')();
  assert.equal(api.getBattle(),null);
