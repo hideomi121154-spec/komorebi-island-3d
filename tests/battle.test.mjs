@@ -103,3 +103,94 @@ test('every cinematic phase continues to draw BOTH creatures with finite 3D geom
   for(const v of [...cam.eye,...cam.center])assert.ok(Number.isFinite(v));
  }
 });
+
+test('forest arena is independent of the island and camera moves during attacks',()=>{
+ const b=battle(),scene=mockMesh(),s=b.create();
+ b.drawBattleScene(scene);
+ assert.ok(scene.draws>100);
+ assert.equal(scene.invalid,0);
+ const idle=b.camera(s,0);
+ s.cinematic={id:'quick',at:0,duration:3400,reply:true,heroId:'pirimo'};
+ const attacking=b.camera(s,1000),reply=b.camera(s,2600);
+ assert.notDeepEqual(attacking.eye,idle.eye);
+ assert.notDeepEqual(reply.eye,attacking.eye);
+});
+test('a winning attack does not show a counterattack',()=>{
+ const b=battle(),s=b.create();
+ s.foe.hp=1;
+ b.move(s,'thunder',()=>.5);
+ s.cinematic={id:'thunder',at:0,duration:3400,reply:false,heroId:'pirimo'};
+ const late=b.camera(s,2800);
+ const idle=b.camera(s,3400);
+ assert.deepEqual(late.eye,idle.eye);
+});
+
+test('physical and ranged attacks have different trajectories and camera compositions',()=>{
+ const b=battle(),at=(id,replyKind,t)=>{
+  const s=b.create();s.cinematic={id,at:0,duration:3400,reply:true,replyKind};
+  return {pose:b.fightFrame(s,t*3400),camera:b.camera(s,t*3400)};
+ };
+ const distance=(a,d)=>Math.hypot(a[0]-d[0],a[1]-d[1]);
+ const start=at('quick','tackle',0).pose;
+ const quick=at('quick','tackle',.38),spark=at('thunder','leaf',.38),orb=at('burst','leaf',.38);
+ assert.ok(distance(quick.pose.hero,start.hero)>3);
+ assert.ok(distance(spark.pose.hero,start.hero)<.4);
+ assert.ok(distance(orb.pose.hero,start.hero)<.6);
+ assert.notDeepEqual(quick.camera.eye,spark.camera.eye);
+ assert.notDeepEqual(spark.camera.eye,orb.camera.eye);
+ assert.ok(distance(at('quick','tackle',.79).pose.foe,start.foe)>3);
+ assert.ok(distance(at('quick','leaf',.79).pose.foe,start.foe)<.4);
+});
+test('each skill and both counter types have finite geometry throughout their motion',()=>{
+ const b=battle();
+ for(const id of ['quick','thunder','burst','rest','friend','item']){
+  for(const replyKind of ['leaf','tackle']){
+   const s=b.create();s.cinematic={id,replyKind,reply:true,at:0,duration:3400};
+   for(let t=0;t<=3400;t+=100){
+    const g=mockMesh();b.drawDynamic(g,t,s);assert.equal(g.invalid,0,id+' '+replyKind+' '+t);
+   }
+  }
+ }
+});
+
+test('result camera, celebratory pose and collapsed actors persist until leaving battle',()=>{
+ const b=battle();
+ for(const kind of ['win','lose']){
+  const s=b.create();s.result=kind;s.phase='end';
+  s.resultScene={kind,at:3400,duration:1800,reduce:false};
+  assert.equal(b.resultPose(s,3399),null);
+  assert.ok(b.resultPose(s,3700).bounce>0);
+  assert.equal(b.resultPose(s,5200).done,true);
+  assert.equal(b.resultPose(s,8000).done,true);
+  assert.notDeepEqual(b.camera(s,3400).eye,b.camera(s,5200).eye);
+  for(const time of [3400,3600,3900,4400,5200,8000]){
+   const g=mockMesh();b.drawDynamic(g,time,s);assert.equal(g.invalid,0);assert.ok(g.draws>35);
+  }
+  s.resultScene.reduce=true;
+  assert.equal(b.resultPose(s,3700).bounce,0);
+ }
+});
+
+test('battle ellipsoid normals are unit length and outward even after rotation',()=>{
+ const game=readFileSync(new URL('../game.js',import.meta.url),'utf8');
+ const a=game.indexOf('const colorCache='),end=game.indexOf('// Legacy tree location',a);
+ const context={clamp:(v,a,b)=>Math.min(b,Math.max(a,v))};
+ runInNewContext(game.slice(a,end)+';globalThis.Mesh=MeshBuilder;',context);
+ const mesh=new context.Mesh(true);
+ mesh.smoothSphere(2,1,-3,.8,.55,1.4,'#b4aa88',10,14,.65);
+ assert.ok(mesh.vertices.length>1000);
+ for(let i=0;i<mesh.vertices.length;i+=9){
+  const [x,y,z,nx,ny,nz]=mesh.vertices.slice(i,i+6);
+  assert.ok(Math.abs(Math.hypot(nx,ny,nz)-1)<1e-8);
+  assert.ok((x-2)*nx+(y-1)*ny+(z+3)*nz>0);
+ }
+ // Non-battle rendering keeps the original geometry mode.
+ const ordinary=new context.Mesh();
+ assert.equal(ordinary.smoothLighting,false);
+});
+test('forest arena has a deterministic dense finite mesh and no island-wide lighting change',()=>{
+ const b=battle(),g=mockMesh(),h=mockMesh();b.drawBattleScene(g);b.drawBattleScene(h);
+ assert.ok(g.draws>1000);assert.equal(g.draws,h.draws);assert.equal(g.invalid,0);
+ const game=readFileSync(new URL('../game.js',import.meta.url),'utf8');
+ assert.match(game,/uniform1f\(uBattleLook,battleSession\?\.active\?1:0\)/);
+});

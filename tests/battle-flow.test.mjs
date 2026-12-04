@@ -30,7 +30,7 @@ function boot(){
  const context={window:{addEventListener(){},devicePixelRatio:1},document,navigator:{},performance:{now:()=>now},console,
    requestAnimationFrame(){},setTimeout(){return 1},clearTimeout(){},
    localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}};
- for(const script of ['daynight.js','moko3d.js','expansion3d.js','redevelopment3d.js','sealine3d.js','battle3d.js','battle-effects.js','game.js'])
+ for(const script of ['daynight.js','moko3d.js','expansion3d.js','redevelopment3d.js','sealine3d.js','battle3d.js','battle-effects.js','battle-audio.js','game.js'])
   new Script(src(script)).runInNewContext(context);
  const start=events.get('DOMContentLoaded');assert.ok(start);start();
  const api=context.window.__komorebiTest;assert.ok(api,'game boots with commercial island');
@@ -53,6 +53,9 @@ test('live island battle starts from visible button and 3D command UI, wins rewa
  assert.equal(node('battleBackBtn').hidden,false);
  assert.equal(api.battleAction('thunder'),true);
  assert.ok(api.getBattle().foe.hp<s.foe.hp);
+ assert.equal(node('battleFoeHP').textContent,'52 / 52','HP is unchanged visually until contact');
+ clock(1500);api.tickBattleCinematic();
+ assert.equal(node('battleFoeHP').textContent,api.getBattle().foe.hp+' / 52');
  assert.equal(api.battleAction('thunder'),false,'rapid taps cannot skip the attack animation');
  clock(3501);
  assert.equal(api.battleAction('thunder'),true);
@@ -63,7 +66,15 @@ test('live island battle starts from visible button and 3D command UI, wins rewa
  assert.equal(s.phase,'end');
  assert.equal(api.getState().coins,coins+60);
  assert.equal(api.getState().battleWins,1);
+ assert.equal(node('battleEndBtn').hidden,true,'victory button waits until the winning cinematic ends');
+ clock(10403);
+ api.tickBattleCinematic();
+ assert.equal(node('battleResultBanner').hidden,false);
+ assert.equal(node('battleResultTitle').textContent,'勝利！');
+ assert.equal(node('battleEndBtn').hidden,true,'celebration must finish before returning');
+ clock(12203);api.tickBattleCinematic();
  assert.equal(node('battleEndBtn').hidden,false);
+ assert.equal(node('app').classList.contains('battle-animating'),false);
  assert.equal(api.battleAction('thunder'),false,'victory cannot pay again');
  node('battleEndBtn')._handlers.get('click')();
  assert.equal(api.getBattle(),null);
@@ -99,4 +110,32 @@ test('back button restores compact battle commands without ending the duel',()=>
  assert.equal(api.getBattle().phase,'command');
  api.finishIslandBattle();
  assert.equal(api.getBattle(),null);
+});
+
+test('battle sound button toggles and the game remains playable without an AudioContext',()=>{
+ const {api,node}=boot();assert.equal(api.startIslandBattle(),true);
+ assert.equal(node('battleAudioBtn').hidden,false);
+ assert.equal(node('battleAudioBtn')['aria-pressed'],'true');
+ node('battleAudioBtn')._handlers.get('click')();
+ assert.equal(node('battleAudioBtn')['aria-pressed'],'false');
+ assert.equal(api.battleAction('quick'),true);
+ api.finishIslandBattle();
+ assert.equal(api.getBattle(),null);
+});
+
+test('defeat has its own result sequence and never awards victory coins',()=>{
+ const {api,node,clock}=boot(),coins=api.getState().coins;
+ api.startIslandBattle();
+ let t=0;
+ for(let i=0;i<24&&api.getBattle().phase==='command';i++){
+  clock(t);
+  if(!api.battleAction('friend'))assert.equal(api.battleAction('quick'),true);
+  t+=3500;clock(t);api.tickBattleCinematic();
+ }
+ const s=api.getBattle();assert.equal(s.result,'lose');
+ assert.equal(node('battleResultTitle').textContent,'敗北');
+ clock(t+1800);api.tickBattleCinematic();
+ assert.equal(node('battleEndBtn').hidden,false);
+ assert.equal(api.getState().coins,coins);
+ assert.equal(api.getState().battleWins,0);
 });

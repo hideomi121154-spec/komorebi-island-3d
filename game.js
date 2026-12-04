@@ -23,6 +23,7 @@ const SEA=window.KomorebiSeaLine;
 if(!SEA)throw Error('sealine3d.js is required');
 const LAUNCH_AUDIO=window.KomorebiLaunchAudio||null;
 const BATTLEFX=window.KomorebiBattleEffects||null;
+const BATTLE_AUDIO=window.KomorebiBattleAudio||null;
 const battleFxCanvas=$('battleFxCanvas');
 const battleFxCtx=battleFxCanvas?.getContext?.('2d',{alpha:true})||null;
 const BATTLE=window.KomorebiBattle||{marker:null,drawStatic:()=>{},drawDynamic:()=>{},camera:()=>null};
@@ -199,7 +200,7 @@ function color(hex){if(!colorCache.has(hex)){let n=parseInt(hex.replace('#',''),
 function mulTint(c,f){return c.map(x=>clamp(x*f,0,1))}
 function addVec(a,b){return[a[0]+b[0],a[1]+b[1],a[2]+b[2]]}
 class MeshBuilder{
- constructor(){this.vertices=[];this.transform=null}
+ constructor(smoothLighting=false){this.vertices=[];this.transform=null;this.smoothLighting=smoothLighting}
  setTransform(x=0,y=0,z=0,yaw=0){this.transform={x,y,z,c:Math.cos(yaw),s:Math.sin(yaw)}}
  clearTransform(){this.transform=null}
  point(p){const t=this.transform;if(!t)return p;return[p[0]*t.c+p[2]*t.s+t.x,p[1]+t.y,-p[0]*t.s+p[2]*t.c+t.z]}
@@ -207,7 +208,28 @@ class MeshBuilder{
  quad(a,b,c,d,col){this.tri(a,b,c,col);this.tri(a,c,d,col)}
  box(x,y,z,w,h,d,col){const x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z0=z-d/2,z1=z+d/2;const p={a:[x0,y0,z0],b:[x1,y0,z0],c:[x1,y0,z1],d:[x0,y0,z1],e:[x0,y1,z0],f:[x1,y1,z0],g:[x1,y1,z1],h:[x0,y1,z1]};this.quad(p.e,p.h,p.g,p.f,col);this.quad(p.a,p.b,p.c,p.d,col);this.quad(p.h,p.d,p.c,p.g,col);this.quad(p.f,p.b,p.a,p.e,col);this.quad(p.e,p.a,p.d,p.h,col);this.quad(p.g,p.c,p.b,p.f,col)}
  cylinder(x,y,z,r,h,segments,col,rTop=r){const y0=y-h/2,y1=y+h/2;for(let i=0;i<segments;i++){const a=i*2*Math.PI/segments,b=(i+1)*2*Math.PI/segments;let p=[x+r*Math.cos(a),y0,z+r*Math.sin(a)],q=[x+r*Math.cos(b),y0,z+r*Math.sin(b)],u=[x+rTop*Math.cos(a),y1,z+rTop*Math.sin(a)],v=[x+rTop*Math.cos(b),y1,z+rTop*Math.sin(b)];let c=typeof col==='string'?color(col):col;const shade=0.94+0.12*Math.sin(i*2);c=mulTint(c,shade);this.quad(p,q,v,u,c);this.tri([x,y1,z],u,v,c);this.tri([x,y0,z],q,p,c)}}
- sphere(x,y,z,rx,ry,rz,col,lat=6,lon=9){const c=typeof col==='string'?color(col):col;for(let j=0;j<lat;j++){const phi0=-Math.PI/2+j*Math.PI/lat,phi1=-Math.PI/2+(j+1)*Math.PI/lat;for(let i=0;i<lon;i++){const a=i*2*Math.PI/lon,b=(i+1)*2*Math.PI/lon;const p=(phi,theta)=>[x+Math.cos(phi)*Math.cos(theta)*rx,y+Math.sin(phi)*ry,z+Math.cos(phi)*Math.sin(theta)*rz];const pp=p(phi0,a),qq=p(phi0,b),rr=p(phi1,b),ss=p(phi1,a);const tone=0.93+0.085*Math.sin(i*5+j*7);const cc=mulTint(c,tone);this.tri(pp,qq,rr,cc);this.tri(pp,rr,ss,cc)}}}
+ // Smooth ellipsoid normals are analytic and point outward, including rotated models.
+ smoothSphere(x,y,z,rx,ry,rz,col,lat=6,lon=9,yaw=0){
+  const rgb=typeof col==='string'?color(col):col,cs=Math.cos(yaw),sn=Math.sin(yaw),tr=this.transform;
+  const rows=[];
+  for(let j=0;j<=lat;j++){
+   const phi=-Math.PI/2+j*Math.PI/lat,cp=Math.cos(phi),sp=Math.sin(phi),row=[];
+   for(let i=0;i<=lon;i++){
+    const a=i*2*Math.PI/lon,ux=cp*Math.cos(a),uy=sp,uz=cp*Math.sin(a);
+    const px=ux*rx,pz=uz*rz,nx=ux/rx,ny=uy/ry,nz=uz/rz;
+    let n=[nx*cs+nz*sn,ny,-nx*sn+nz*cs];
+    if(tr)n=[n[0]*tr.c+n[2]*tr.s,n[1],-n[0]*tr.s+n[2]*tr.c];
+    const length=Math.hypot(...n)||1;
+    row.push([...this.point([x+px*cs+pz*sn,y+uy*ry,z-px*sn+pz*cs]),n[0]/length,n[1]/length,n[2]/length,...rgb]);
+   }rows.push(row);
+  }
+  for(let j=0;j<lat;j++)for(let i=0;i<lon;i++){
+   const a=rows[j][i],b=rows[j][i+1],d=rows[j+1][i],e=rows[j+1][i+1];
+   if(j>0)this.vertices.push(...a,...e,...b);
+   if(j<lat-1)this.vertices.push(...a,...d,...e);
+  }
+ }
+ sphere(x,y,z,rx,ry,rz,col,lat=6,lon=9){if(this.smoothLighting)return this.smoothSphere(x,y,z,rx,ry,rz,col,lat,lon);const c=typeof col==='string'?color(col):col;for(let j=0;j<lat;j++){const phi0=-Math.PI/2+j*Math.PI/lat,phi1=-Math.PI/2+(j+1)*Math.PI/lat;for(let i=0;i<lon;i++){const a=i*2*Math.PI/lon,b=(i+1)*2*Math.PI/lon;const p=(phi,theta)=>[x+Math.cos(phi)*Math.cos(theta)*rx,y+Math.sin(phi)*ry,z+Math.cos(phi)*Math.sin(theta)*rz];const pp=p(phi0,a),qq=p(phi0,b),rr=p(phi1,b),ss=p(phi1,a);const tone=0.93+0.085*Math.sin(i*5+j*7);const cc=mulTint(c,tone);this.tri(pp,qq,rr,cc);this.tri(pp,rr,ss,cc)}}}
  ellipseDisc(x,y,z,rx,rz,c,seg=36){for(let i=0;i<seg;i++){const a=i*2*Math.PI/seg,b=(i+1)*2*Math.PI/seg;this.tri([x,y,z],[x+rx*Math.cos(b),y,z+rz*Math.sin(b)],[x+rx*Math.cos(a),y,z+rz*Math.sin(a)],c)}}
  roof(x,y,z,w,d,h,col){const e=.12,xl=x-w/2-e,xr=x+w/2+e,zf=z+d/2+e,zb=z-d/2-e,yt=y+h;const shade=mulTint(color(col),.87);this.quad([xl,y,zf],[xl,y,zb],[x,yt,zb],[x,yt,zf],col);this.quad([x,yt,zf],[x,yt,zb],[xr,y,zb],[xr,y,zf],shade);this.tri([xl,y,zf],[x,yt,zf],[xr,y,zf],col);this.tri([xr,y,zb],[x,yt,zb],[xl,y,zb],shade)}
  leaf(x,y,z,scale,c){this.tri([x-scale,y,z],[x,y+scale*.75,z],[x+scale,y,z],c);this.tri([x,y+scale*.75,z],[x,y,z-scale*.42],[x+scale,y,z],c)}
@@ -326,7 +348,7 @@ function buildHouse(b,x,z,shop=false){const walls=shop?'#ffdcaa':'#fce5b9',roof=
 }
 function buildBench(b,x,z){b.box(x,.58,z,1.9,.22,.65,'#ba8c67');b.box(x,.93,z-.31,1.9,.67,.19,'#ba8c67');for(const q of[-.75,.75]){b.box(x+q,.28,z,0.15,.55,.48,'#7e7661')}}
 let softwareGroundCount=0,softwareTerrainCount=0,softwareSandCount=0,softwareSeaCount=0;
-function buildStatic(){const b=new MeshBuilder();if(battleSession?.active){softwareSeaCount=softwareSandCount=softwareTerrainCount=softwareGroundCount=0;BATTLE.drawBattleScene(b);return b.toFloat();}
+function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);if(battleSession?.active){softwareSeaCount=softwareSandCount=softwareTerrainCount=softwareGroundCount=0;BATTLE.drawBattleScene(b);return b.toFloat();}
  // Water plane, pale sandy shoreline, raised oval island.
  b.box(19,-.67,0,270,.20,240,'#79c5c8');softwareSeaCount=b.vertices.length/9;
  const land=(rx,rz,y,edgeBottom,topCol,sideCol,seed)=>{const seg=52,arr=[];const ox=EXPANSION.landCenter?.x||0,oz=EXPANSION.landCenter?.z||0;for(let k=0;k<seg;k++){const a=2*Math.PI*k/seg;const wobble=1+Math.sin(a*7+seed)*.017+Math.cos(a*11+seed)*.012;arr.push([ox+Math.cos(a)*rx*wobble,oz+Math.sin(a)*rz*wobble])}for(let k=0;k<seg;k++){const p=arr[k],q=arr[(k+1)%seg];b.tri([ox,y,oz],[q[0],y,q[1]],[p[0],y,p[1]],topCol);b.quad([p[0],y,p[1]],[q[0],y,q[1]],[ox+(q[0]-ox)*.98,edgeBottom,oz+(q[1]-oz)*.98],[ox+(p[0]-ox)*.98,edgeBottom,oz+(p[1]-oz)*.98],sideCol)}};
@@ -506,7 +528,7 @@ function buildFishingGeometry(b,now){
   }
 }
 
-function buildDynamic(now,includeRocket=true){const b=new MeshBuilder();if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}let bounce=(Math.sin(now*.011)*.045);if(!railRide.active&&!KART.active())buildAvatar(b,state.x,state.z,playerFacing,bounce,false);buildAvatar(b,1.9,.9,Math.sin(now*.00031)*.65,Math.sin(now*.002)*.02,true);
+function buildDynamic(now,includeRocket=true){const b=new MeshBuilder(!!battleSession?.active);if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}let bounce=(Math.sin(now*.011)*.045);if(!railRide.active&&!KART.active())buildAvatar(b,state.x,state.z,playerFacing,bounce,false);buildAvatar(b,1.9,.9,Math.sin(now*.00031)*.65,Math.sin(now*.002)*.02,true);
  MOKO.draw(b,mokoPose,speech.actor==='moko'?Math.atan2(state.x-mokoPose.x,state.z-mokoPose.z):null,now);
  window.KomorebiIslandLife?.drawDynamic(b,now);
  drawAvailableSupplies(b);
@@ -558,11 +580,11 @@ function drawCityNightLights(now,shade){
 
 function buildRocketDynamic(now){const b=new MeshBuilder();SPACE.drawRocket(b,now);return b.toFloat()}
 let ctx2d=null, softwareWorld=null, lastSoftwareDraw=0,viewFov=48;
-let gl=null,prog=null,positionLoc=-1,normalLoc=-1,colorLoc=-1,uView=null,uProj=null,uFog=null,uLight=null,uFestivalTint=null,uFestivalGlow=null,uOpacity=null,festivalRenderer=null,worldFestivalRenderer=null,skyRenderer=null,worldBuffer=null,dynamicBuffer=null,rocketBuffer=null,worldVerts=0,camFocus={x:state.x,z:state.z},overviewMode=true,seaLineOverview=(typeof location!=='undefined'&&new URLSearchParams(location.search).get('view')==='sealine'),cameraZoom=1,cameraPitch=0,cameraYaw=0,festivalShow=false,festivalStartedAt=0,lastRareBurstKey=null,fireworksAudio=null,airshowLookAmount=0,airshowTarget={x:0,y:38,z:-15},airshowAutoDay=null,rocketCameraActive=false,rocketCameraMode='pad',rocketViewOrigin=null,rocketPriorView=null,industrialOverview=false;
-const vShader=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;uniform mat4 uProjection;uniform mat4 uView;varying vec3 vColor;varying float vDepth;void main(){vec4 p=uView*vec4(aPos,1.0);gl_Position=uProjection*p;vec3 n=normalize(aNormal);vec3 sunDir=normalize(vec3(0.5,0.92,0.45));float sun=max(0.0,dot(n,sunDir));float skyFill=0.5+0.5*n.y;float ambient=mix(0.64,0.81,skyFill);float diffuse=0.31*sun;float bounce=0.045*max(0.0,-n.y);if(aColor.r<0.0){vec3 base=vec3(-aColor.r-1.0,aColor.gb);float band=mix(0.76,1.04,smoothstep(0.18,0.38,sun));vec3 eyeDir=normalize(-p.xyz);vec3 viewNormal=normalize(mat3(uView)*n);float rim=1.0-smoothstep(0.08,0.28,abs(dot(viewNormal,eyeDir)));vColor=mix(base*band,base*0.34,rim*0.72);}else{vColor=aColor*(ambient+diffuse+bounce);}vDepth=length(p.xyz);}`;
-const fShader=`precision mediump float;varying vec3 vColor;varying float vDepth;uniform vec3 uFog;uniform float uBrightness;uniform vec3 uFestivalTint;uniform float uFestivalGlow;uniform float uOpacity;void main(){float distanceFog=smoothstep(42.0,145.0,vDepth);float fogAmount=distanceFog*0.22;vec3 c=mix(vColor,uFog,fogAmount);vec3 night=mix(c,c*vec3(0.22,0.34,0.58),clamp(uBrightness,0.0,1.0));gl_FragColor=vec4(clamp(night+uFestivalTint*uFestivalGlow,0.0,1.0),uOpacity);}`;
+let gl=null,prog=null,positionLoc=-1,normalLoc=-1,colorLoc=-1,uView=null,uProj=null,uFog=null,uLight=null,uFestivalTint=null,uFestivalGlow=null,uOpacity=null,uBattleLook=null,festivalRenderer=null,worldFestivalRenderer=null,skyRenderer=null,worldBuffer=null,dynamicBuffer=null,rocketBuffer=null,worldVerts=0,camFocus={x:state.x,z:state.z},overviewMode=true,seaLineOverview=(typeof location!=='undefined'&&new URLSearchParams(location.search).get('view')==='sealine'),cameraZoom=1,cameraPitch=0,cameraYaw=0,festivalShow=false,festivalStartedAt=0,lastRareBurstKey=null,fireworksAudio=null,airshowLookAmount=0,airshowTarget={x:0,y:38,z:-15},airshowAutoDay=null,rocketCameraActive=false,rocketCameraMode='pad',rocketViewOrigin=null,rocketPriorView=null,industrialOverview=false;
+const vShader=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;uniform mat4 uProjection;uniform mat4 uView;uniform mediump float uBattleLook;varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;void main(){vec4 p=uView*vec4(aPos,1.0);gl_Position=uProjection*p;vec3 n=normalize(aNormal);vec3 sunDir=normalize(vec3(0.5,0.92,0.45));float sun=max(0.0,dot(n,sunDir));float skyFill=0.5+0.5*n.y;float ambient=mix(0.64,0.81,skyFill);float diffuse=0.31*sun;float bounce=0.045*max(0.0,-n.y);if(aColor.r<0.0){vec3 base=vec3(-aColor.r-1.0,aColor.gb);float band=mix(0.76,1.04,smoothstep(0.18,0.38,sun));vec3 eyeDir=normalize(-p.xyz);vec3 viewNormal=normalize(mat3(uView)*n);float rim=1.0-smoothstep(0.08,0.28,abs(dot(viewNormal,eyeDir)));vColor=mix(base*band,base*0.34,rim*0.72);}else{vColor=aColor*(ambient+diffuse+bounce);}if(uBattleLook>0.5){vec3 key=normalize(vec3(-0.55,0.85,0.38));vec3 fill=normalize(vec3(0.65,0.4,-0.7));float direct=max(dot(n,key),0.0);float back=max(dot(n,fill),0.0);vec3 vn=normalize(mat3(uView)*n);float rim=pow(1.0-clamp(abs(dot(vn,normalize(-p.xyz))),0.0,1.0),3.0);vColor=aColor*(vec3(0.52,0.60,0.65)+vec3(0.52,0.43,0.30)*direct+vec3(0.07,0.13,0.12)*back)+vec3(0.055,0.075,0.045)*rim;}vWorld=aPos;vNormal=n;vDepth=length(p.xyz);}`;
+const fShader=`precision mediump float;varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;uniform mediump float uBattleLook;uniform vec3 uFog;uniform float uBrightness;uniform vec3 uFestivalTint;uniform float uFestivalGlow;uniform float uOpacity;float grain(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*4375.0);}float fieldNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1.0,0.0)),f.x),mix(grain(i+vec2(0.0,1.0)),grain(i+vec2(1.0,1.0)),f.x),f.y);}void main(){float distanceFog=smoothstep(42.0,145.0,vDepth);float fogAmount=distanceFog*0.22;vec3 c=mix(vColor,uFog,fogAmount);if(uBattleLook>0.5){vec3 base=vColor;if(vWorld.y<0.025&&vNormal.y>0.7){float n=fieldNoise(vWorld.xz*8.0)*0.65+fieldNoise(vWorld.xz*1.5)*0.35;base*=0.89+0.22*n;}float haze=smoothstep(9.5,31.0,vDepth)*0.52;c=mix(base,uFog,haze);}vec3 night=mix(c,c*vec3(0.22,0.34,0.58),clamp(uBrightness,0.0,1.0));gl_FragColor=vec4(clamp(night+uFestivalTint*uFestivalGlow,0.0,1.0),uOpacity);}`;
 function makeShader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error('Shader error: '+gl.getShaderInfoLog(s));return s}
-function initializeGL(){gl=canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:false})||canvas.getContext('experimental-webgl',{alpha:false,antialias:true});if(!gl){ctx2d=canvas.getContext('2d',{alpha:false});if(!ctx2d)throw Error('描画機能が利用できません');softwareWorld=buildStatic();return;}prog=gl.createProgram();gl.attachShader(prog,makeShader(gl.VERTEX_SHADER,vShader));gl.attachShader(prog,makeShader(gl.FRAGMENT_SHADER,fShader));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error('WebGL setup failed');gl.useProgram(prog);positionLoc=gl.getAttribLocation(prog,'aPos');normalLoc=gl.getAttribLocation(prog,'aNormal');colorLoc=gl.getAttribLocation(prog,'aColor');uView=gl.getUniformLocation(prog,'uView');uProj=gl.getUniformLocation(prog,'uProjection');uFog=gl.getUniformLocation(prog,'uFog');uLight=gl.getUniformLocation(prog,'uBrightness');uFestivalTint=gl.getUniformLocation(prog,'uFestivalTint');uFestivalGlow=gl.getUniformLocation(prog,'uFestivalGlow');uOpacity=gl.getUniformLocation(prog,'uOpacity');worldBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();rocketBuffer=gl.createBuffer();gl.uniform1f(uOpacity,1);const world=buildStatic();gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);gl.bufferData(gl.ARRAY_BUFFER,world,gl.STATIC_DRAW);worldVerts=world.length/9;gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(.70,.87,.90,1);if(FESTIVAL){try{festivalRenderer=FESTIVAL.createRenderer(gl);worldFestivalRenderer=FESTIVAL.createWorldRenderer(gl)}catch(error){console.warn('Night festival graphics unavailable:',error);festivalRenderer=null}}if(SKY){try{skyRenderer=SKY.createRenderer(gl)}catch(error){console.warn('Sky gradient unavailable:',error);skyRenderer=null}}}
+function initializeGL(){gl=canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:false})||canvas.getContext('experimental-webgl',{alpha:false,antialias:true});if(!gl){ctx2d=canvas.getContext('2d',{alpha:false});if(!ctx2d)throw Error('描画機能が利用できません');softwareWorld=buildStatic();return;}prog=gl.createProgram();gl.attachShader(prog,makeShader(gl.VERTEX_SHADER,vShader));gl.attachShader(prog,makeShader(gl.FRAGMENT_SHADER,fShader));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error('WebGL setup failed: '+gl.getProgramInfoLog(prog));gl.useProgram(prog);positionLoc=gl.getAttribLocation(prog,'aPos');normalLoc=gl.getAttribLocation(prog,'aNormal');colorLoc=gl.getAttribLocation(prog,'aColor');uView=gl.getUniformLocation(prog,'uView');uProj=gl.getUniformLocation(prog,'uProjection');uFog=gl.getUniformLocation(prog,'uFog');uLight=gl.getUniformLocation(prog,'uBrightness');uFestivalTint=gl.getUniformLocation(prog,'uFestivalTint');uFestivalGlow=gl.getUniformLocation(prog,'uFestivalGlow');uOpacity=gl.getUniformLocation(prog,'uOpacity');uBattleLook=gl.getUniformLocation(prog,'uBattleLook');worldBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();rocketBuffer=gl.createBuffer();gl.uniform1f(uOpacity,1);const world=buildStatic();gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);gl.bufferData(gl.ARRAY_BUFFER,world,gl.STATIC_DRAW);worldVerts=world.length/9;gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(.70,.87,.90,1);if(FESTIVAL){try{festivalRenderer=FESTIVAL.createRenderer(gl);worldFestivalRenderer=FESTIVAL.createWorldRenderer(gl)}catch(error){console.warn('Night festival graphics unavailable:',error);festivalRenderer=null}}if(SKY){try{skyRenderer=SKY.createRenderer(gl)}catch(error){console.warn('Sky gradient unavailable:',error);skyRenderer=null}}}
 function rebuildWorld(){if(!worldBuffer&&!ctx2d)return;const mesh=buildStatic();if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);worldVerts=mesh.length/9}else softwareWorld=mesh;}
 function perspective(fov,aspect,near,far){const t=1/Math.tan(fov/2),o=1/(near-far);return new Float32Array([t/aspect,0,0,0,0,t,0,0,0,0,(far+near)*o,-1,0,0,2*far*near*o,0])}
 function lookAt(eye,center,up){let z=[eye[0]-center[0],eye[1]-center[1],eye[2]-center[2]];let ll=Math.hypot(...z)||1;z=z.map(v=>v/ll);let x=[up[1]*z[2]-up[2]*z[1],up[2]*z[0]-up[0]*z[2],up[0]*z[1]-up[1]*z[0]];ll=Math.hypot(...x)||1;x=x.map(v=>v/ll);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])}
@@ -604,7 +626,7 @@ function drawSoftware(now,eye,aspect,lighting,centerOverride){
  process(softwareWorld,softwareSandCount*9,softwareTerrainCount*9);paint();
  process(softwareWorld,softwareTerrainCount*9,softwareGroundCount*9);paint();
  process(softwareWorld,softwareGroundCount*9);process(buildDynamic(now,false));
- const ship=buildRocketDynamic(now),alpha=SPACE.phase(now).opacity;
+ const ship=battleSession?.active?[]:buildRocketDynamic(now),alpha=battleSession?.active?0:SPACE.phase(now).opacity;
  if(alpha>0&&ship.length)process(ship,0,ship.length,alpha);
  paint();
 }
@@ -833,13 +855,14 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  gl.clearColor(roomActive?.86:lighting.top[0],roomActive?.84:lighting.top[1],roomActive?.77:lighting.top[2],1);
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  if(!roomActive&&skyRenderer)skyRenderer.draw(lighting.top,lighting.horizon);
- if(!roomActive&&festivalRenderer)festivalRenderer.draw(festivalClock,fireworksIntensity,canvas.width/Math.max(1,canvas.clientWidth||1),reducedMotion);
+ if(!roomActive&&!battleSession?.active&&festivalRenderer)festivalRenderer.draw(festivalClock,fireworksIntensity,canvas.width/Math.max(1,canvas.clientWidth||1),reducedMotion);
  gl.useProgram(prog);
  gl.uniform1f(uOpacity,1);
  gl.uniformMatrix4fv(uView,false,lookAt(eye,center,[0,1,0]));
  gl.uniformMatrix4fv(uProj,false,perspective(viewFov*Math.PI/180,aspect,.1,220));
  gl.uniform3f(uFog,...(roomActive?[.89,.80,.68]:lighting.fog));
  gl.uniform1f(uLight,indoorShade);
+ gl.uniform1f(uBattleLook,battleSession?.active?1:0);
  const festivalLight=(!roomActive&&FESTIVAL)?FESTIVAL.burstLighting(festivalClock,fireworksIntensity):null;
  gl.uniform3fv(uFestivalTint,festivalLight?.color||[1,.8,.5]);
  gl.uniform1f(uFestivalGlow,festivalLight?.strength||0);
@@ -848,9 +871,9 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  const d=buildDynamic(now,false);
  gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);
  bindGeometry(dynamicBuffer);gl.drawArrays(gl.TRIANGLES,0,d.length/9);
- drawCityNightLights(now,indoorShade);
+ if(!battleSession?.active)drawCityNightLights(now,indoorShade);
  // Separate transparent rocket pass; smoke, village and launch tower stay opaque.
- const shipOpacity=SPACE.phase(now).opacity;
+ const shipOpacity=battleSession?.active?0:SPACE.phase(now).opacity;
  if(shipOpacity>0){
   const ship=buildRocketDynamic(now);
   if(ship.length){
@@ -861,7 +884,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
    gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(uOpacity,1);
   }
  }
- if(!roomActive&&worldFestivalRenderer){const launchOrigin=state.currentIsland==='commerce'?[52,-4]:[11,-5];worldFestivalRenderer.draw(festivalClock,fireworksIntensity,launchOrigin,lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),canvas.width/Math.max(1,canvas.clientWidth||1),reducedMotion)}
+ if(!roomActive&&!battleSession?.active&&worldFestivalRenderer){const launchOrigin=state.currentIsland==='commerce'?[52,-4]:[11,-5];worldFestivalRenderer.draw(festivalClock,fireworksIntensity,launchOrigin,lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),canvas.width/Math.max(1,canvas.clientWidth||1),reducedMotion)}
  paintBattleOverlay(now,battleCamera);
   requestAnimationFrame(render)}
 
@@ -1028,33 +1051,69 @@ function stopKartRace(){
  kartPriorView=null;$('redevelopmentViewBtn').classList.toggle('active',overviewMode);nearest=findNearby();setContext();showToast('🌿 こもれび島に戻ったよ');
 }
 
-function paintBattleOverlay(now,battleCamera){
- if(!battleFxCtx||!battleFxCanvas||!BATTLEFX)return;
- const width=canvas.clientWidth||window.innerWidth||390,height=canvas.clientHeight||window.innerHeight||844;
- const ratio=Math.min(1.5,window.devicePixelRatio||1),pw=Math.round(width*ratio),ph=Math.round(height*ratio);
- if(battleFxCanvas.width!==pw||battleFxCanvas.height!==ph){battleFxCanvas.width=pw;battleFxCanvas.height=ph}
- battleFxCtx.setTransform(ratio,0,0,ratio,0,0);
+function updateBattleAudioButton(){
+ const btn=$('battleAudioBtn');if(!btn)return;
+ btn.hidden=!BATTLE_AUDIO;if(!BATTLE_AUDIO)return;
+ const on=BATTLE_AUDIO.enabled();btn.textContent=on?'🔊 音 ON':'🔇 音 OFF';btn.setAttribute('aria-pressed',String(on));
+}
+function tickBattleCinematic(now=performance.now()){
  const session=battleSession?.active?battleSession:null,seq=session?.cinematic;
- if(!session){battleFxCtx.clearRect(0,0,width,height);return}
- BATTLEFX.paint(battleFxCtx,now,seq,battleCamera||BATTLE.camera(),BATTLE.marker,width,height,reducedMotion);
- $('app').classList.toggle('vfx-impact',BATTLEFX.active(seq,now)&&BATTLEFX.phase(seq,now)==='impact');
- if(seq&&!BATTLEFX.active(seq,now)){session.cinematic=null;$('app').classList.remove('vfx-impact');updateBattleHud()}
+ if(!session)return;
+ BATTLE_AUDIO?.tick(seq,now);
+ const ending=session.resultScene;
+ if(seq&&BATTLEFX&&!BATTLEFX.active(seq,now)){
+  session.cinematic=null;
+  $('app').classList.remove('vfx-impact');
+  updateBattleHud();
+ }
+ if(ending&&now>=ending.at){
+  if(!ending.started){
+   ending.started=true;BATTLE_AUDIO?.result(ending.kind);updateBattleHud();
+  }
+  if(!ending.done&&now>=ending.at+ending.duration){
+   ending.done=true;updateBattleHud();
+  }
+  return;
+ }
+ if(!session.cinematic||!BATTLEFX)return;
+ // Update only when a visible phase changes, not every animation frame.
+ const t=(now-seq.at)/seq.duration;
+ const phase=[.30,.38,.61,.79,.94].filter(v=>t>=v).length;
+ if(seq.hudPhase!==phase){seq.hudPhase=phase;updateBattleHud()}
+}
+function paintBattleOverlay(now,battleCamera){
+ // Cinematic timing is independent of the optional legacy 2D canvas.
+ tickBattleCinematic(now);
 }
 
 function updateBattleHud(){
  if(!battleSession?.active)return;
- const s=battleSession,hero=s.team[s.activeIndex],foe=s.foe,ended=s.phase==='end',movesOpen=$('battleMoves').dataset.open==='yes',animating=!!BATTLEFX?.active(s.cinematic,performance.now());
+ const s=battleSession,seq=s.cinematic,now=performance.now(),attacking=!!BATTLEFX?.active(seq,now),ending=s.resultScene,showResult=!!ending&&now>=ending.at,resultPlaying=!!ending&&now<ending.at+ending.duration,animating=attacking||resultPlaying,t=attacking?Math.max(0,Math.min(1,(now-seq.at)/seq.duration)):1;
+ const hero=attacking&&t<.94&&seq.heroId?s.team.find(p=>p.id===seq.heroId)||s.team[s.activeIndex]:s.team[s.activeIndex],foe=s.foe,ended=s.phase==='end'&&!animating,movesOpen=$('battleMoves').dataset.open==='yes';
+ const support=seq&&['friend','rest','item'].includes(seq.id);
+ const before=seq?.before;
+ const heroHP=attacking&&before&&t<.79?(support&&t>.30?seq.heroAfterSupport??hero.hp:before.heroHP):hero.hp;
+ const foeHP=attacking&&before&&t<.38?before.foeHP:foe.hp;
  $('battlePlayerName').textContent=hero.icon+' '+hero.name+' Lv.'+hero.level;
  $('battleFoeName').textContent=foe.icon+' '+foe.name+' Lv.'+foe.level;
- $('battlePlayerHP').textContent=hero.hp+' / '+hero.maxHp;
- $('battleFoeHP').textContent=foe.hp+' / '+foe.maxHp;
- $('battlePlayerFill').style.width=(hero.hp/hero.maxHp*100)+'%';
- $('battleFoeFill').style.width=(foe.hp/foe.maxHp*100)+'%';
- $('battlePlayerFill').classList.toggle('low',hero.hp/hero.maxHp<=.3);
- $('battleFoeFill').classList.toggle('low',foe.hp/foe.maxHp<=.3);
- $('battleMessage').textContent=s.log;
- $('battleActions').hidden=ended||movesOpen;
- $('battleMoves').hidden=ended||!movesOpen;
+ $('battlePlayerHP').textContent=heroHP+' / '+hero.maxHp;
+ $('battleFoeHP').textContent=foeHP+' / '+foe.maxHp;
+ $('battlePlayerFill').style.width=(heroHP/hero.maxHp*100)+'%';
+ $('battleFoeFill').style.width=(foeHP/foe.maxHp*100)+'%';
+ $('battlePlayerFill').classList.toggle('low',heroHP/hero.maxHp<=.3);
+ $('battleFoeFill').classList.toggle('low',foeHP/foe.maxHp<=.3);
+ const resultBanner=$('battleResultBanner');
+ if(resultBanner){
+  resultBanner.hidden=!showResult;
+  resultBanner.dataset.kind=ending?.kind||'';
+  $('battleResultTitle').textContent=ending?.kind==='win'?'勝利！':'敗北';
+  $('battleResultDetail').textContent=ending?.kind==='win'?'獲得 60 コイン':'また挑戦しよう！';
+ }
+ $('battleMessage').textContent=attacking?(t<.61?seq.firstMessage:seq.replyMessage||seq.firstMessage):s.log;
+ $('app').classList.toggle('battle-result',showResult);
+ $('app').classList.toggle('battle-animating',animating);
+ $('battleActions').hidden=ended||movesOpen||animating;
+ $('battleMoves').hidden=ended||!movesOpen||animating;
  $('battleBackBtn').hidden=ended||!movesOpen;
  $('battleEndBtn').hidden=!ended;
  if(ended)$('battleEndBtn').textContent=s.result==='win'?'🏆 勝利！ 島に戻る':'🏝️ 島の散策に戻る';
@@ -1066,6 +1125,7 @@ function updateBattleHud(){
 function battleAction(id){
  const s=battleSession;
  if(!s?.active||s.phase!=='command'||BATTLEFX?.active(s.cinematic,performance.now()))return false;
+ const beforeHero=s.team[s.activeIndex],before={heroHP:beforeHero.hp,foeHP:s.foe.hp,heroId:beforeHero.id};
  let success=false;
  if(id==='friend')success=BATTLE.switchFriend(s);
  else if(id==='item')success=BATTLE.item(s);
@@ -1074,6 +1134,15 @@ function battleAction(id){
  if(!success){updateBattleHud();return false;}
  if(s.effect)s.effect.at=performance.now();
  s.cinematic=id==='flee'?null:BATTLEFX?.create(id,performance.now(),reducedMotion)||null;
+ if(s.cinematic){
+  const hero=id==='friend'?s.team[s.activeIndex]:beforeHero;
+  const parts=s.log.split('　');
+  Object.assign(s.cinematic,{heroId:hero.id,before:{...before,heroHP:id==='friend'?hero.hp:before.heroHP},heroAfterSupport:id==='rest'?Math.min(hero.maxHp,before.heroHP+13):id==='item'?Math.min(hero.maxHp,before.heroHP+18):hero.hp,reply:s.result!=='win',replyKind:s.turn%3===1?'leaf':'tackle',firstMessage:parts[0],replyMessage:parts[1]||''});
+ }
+ if(s.phase==='end'&&['win','lose'].includes(s.result)){
+  const at=s.cinematic?s.cinematic.at+s.cinematic.duration:performance.now();
+  s.resultScene={kind:s.result,at,duration:reducedMotion?650:1800,reduce:!!reducedMotion,started:false,done:false};
+ }
  $('battleMoves').dataset.open='no';
  if(s.phase==='end'&&s.result==='win'){
   state.battleWins=(state.battleWins||0)+1;
@@ -1092,6 +1161,7 @@ function startIslandBattle(){
    cameraPitch,cameraYaw,cameraZoom,panX:cameraPan.x,panZ:cameraPan.z};
  AIRSHOW?.cancel();
  battleSession=BATTLE.create();
+ BATTLE_AUDIO?.start();updateBattleAudioButton();
  // Do not modify saved world coordinates: the battle is a temporary camera scene.
  paused=true;overviewMode=false;seaLineOverview=false;industrialOverview=false;festivalShow=false;
  cameraPitch=0;cameraYaw=0;cameraZoom=1;cameraPan.x=0;cameraPan.z=0;
@@ -1104,9 +1174,10 @@ function startIslandBattle(){
 }
 function finishIslandBattle(){
  if(!battleSession?.active)return false;
+ BATTLE_AUDIO?.stop();
  const pos=battleBefore;
  battleSession.active=false;battleSession=null;battleBefore=null;$('app').classList.remove('vfx-impact');rebuildWorld();
- $('battleHud').hidden=true;$('app').classList.remove('battling');
+ $('battleHud').hidden=true;$('app').classList.remove('battling');$('app').classList.remove('battle-animating');$('app').classList.remove('battle-result');
  $('battleBtn').classList.remove('active');
  paused=false;
  if(pos){
@@ -1441,6 +1512,8 @@ function bindControls(){KART.bindControls(stopKartRace);
  $('battleItemBtn')?.addEventListener('click',()=>battleAction('item'));
  $('battleRunBtn')?.addEventListener('click',()=>{battleAction('flee');finishIslandBattle()});
  $('battleQuitBtn')?.addEventListener('click',finishIslandBattle);
+ $('battleAudioBtn')?.addEventListener('click',()=>{if(!BATTLE_AUDIO)return;BATTLE_AUDIO.setEnabled(!BATTLE_AUDIO.enabled());updateBattleAudioButton()});
+
  $('battleEndBtn')?.addEventListener('click',finishIslandBattle);
  document.querySelectorAll('[data-battle-move]').forEach(btn=>btn.addEventListener('click',()=>battleAction(btn.dataset.battleMove)));
  const dirs=document.querySelectorAll('[data-dir]');dirs.forEach(btn=>{const dir=btn.dataset.dir;btn.addEventListener('pointerdown',e=>{e.preventDefault();input[dir]=true;btn.classList.add('pressed');try{btn.setPointerCapture(e.pointerId)}catch{}});const release=e=>{input[dir]=false;btn.classList.remove('pressed')};btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);btn.addEventListener('lostpointercapture',release)});
@@ -1482,13 +1555,13 @@ function bindControls(){KART.bindControls(stopKartRace);
  const overheadButton=$('fireworksOverheadBtn');
  overheadButton.addEventListener('click',()=>{if(indoor.room){showToast('外に出ると見られるよ');return}enableRareAudio();lastRareBurstKey=null;festivalShow=true;festivalStartedAt=performance.now();cameraPitch=1.23;cameraZoom=.93;overviewMode=true;seaLineOverview=false;festivalButton.textContent='🎆 花火を終了';showToast('🛰️ 花火を上空から見下ろそう！')});
  $('fishBack').addEventListener('click',stopFishing);$('roomDialogClose').addEventListener('click',closeRoomDialogue);
- $('startBtn').addEventListener('click',()=>{$('welcomeOverlay').hidden=true;paused=false;state.welcomeSeen=true;save();showToast('🌿 島を探検しよう！')});document.addEventListener('visibilitychange',()=>{if(document.hidden){if(fishing.stage!=='idle')stopFishing();if(watering.active)finishWatering();save()}else{syncRealClock();save()}});window.addEventListener('pageshow',()=>syncRealClock());window.addEventListener('pagehide',save);
+ $('startBtn').addEventListener('click',()=>{$('welcomeOverlay').hidden=true;paused=false;state.welcomeSeen=true;save();showToast('🌿 島を探検しよう！')});document.addEventListener('visibilitychange',()=>{if(document.hidden){BATTLE_AUDIO?.pause();if(fishing.stage!=='idle')stopFishing();if(watering.active)finishWatering();save()}else{if(battleSession?.active)BATTLE_AUDIO?.resume();syncRealClock();save()}});window.addEventListener('pageshow',()=>{syncRealClock();if(battleSession?.active)BATTLE_AUDIO?.resume()});window.addEventListener('pagehide',()=>{BATTLE_AUDIO?.pause();save()});
 }
 function start(){try{initializeGL();bindControls();syncRealClock();updateHud();setContext();$('poster').classList.add('hidden');$('loadingBanner').hidden=true;gameReady=true;if(!state.welcomeSeen){$('welcomeOverlay').hidden=false;paused=true}if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='train')beginSeaJourney();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='kart')startKartRace();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battle')startIslandBattle();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battlefx'){startIslandBattle();battleAction('thunder');}if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='fireworks'){festivalShow=true;festivalStartedAt=0;cameraPitch=-.60;cameraZoom=.78;overviewMode=false;seaLineOverview=false;$('festivalViewBtn').textContent='🎆 花火を終了'}
  if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='airshow'){
   AIRSHOW?.start(performance.now(),12*60,{preview:true,previewElapsed:5200});
  }
- requestAnimationFrame(render);window.__komorebiTest={getState:()=>JSON.parse(JSON.stringify(state)),walkBy:(dx,dz,now=performance.now())=>movePlayer(dx,dz,now),canWalkAt:(x,z,now=performance.now())=>canPlayerWalk(x,z,walkingObstacles(now)),getIslandBounds:()=>({grass:EXPANSION.grass,sand:EXPANSION.sand}),getRedevelopment:()=>({progress:state.redevelopmentProgress,stage:REDEVELOPMENT.stage(state.redevelopmentProgress),overview:overviewMode}),getSeaLine:()=>({island:state.currentIsland,rides:state.seaLineRides,riding:railRide.active,progress:railRide.progress,from:railRide.from,to:railRide.to,panorama:seaLineOverview}),boardTrain:beginSeaJourney,updateTrain:updateSeaRide,moveTo:(x,z)=>{state.x=x;state.z=z;nearest=findNearby();setContext()},interact,saveNow,openPanel,price,vertices:worldVerts,getFestival:()=>({active:festivalShow,pitch:cameraPitch,zoom:cameraZoom}),getAirshow:()=>AIRSHOW?.phase(performance.now()),startAirshow,getCameraMovement:(x,y)=>screenMoveVector(x,y,indoor.room?0:viewHeading()),getCameraHeading:()=>viewHeading(),exitOverviewForMovement:leaveOverviewForMovement,getSpaceport:()=>({bounds:SPACE.bounds,pad:SPACE.pad,phase:SPACE.phase(performance.now()),camera:rocketCameraActive,view:rocketCameraMode,origin:rocketViewOrigin&&{...rocketViewOrigin}}),getDistantRocketPose:(lift,aspect=.5,origin)=>distantRocketSpectatorPose(lift,aspect,origin),getLaunchAudio:()=>({available:!!LAUNCH_AUDIO,enabled:LAUNCH_AUDIO?.enabled?.()??false}),getKart:()=>KART.getState(),startKartRace,stopKartRace,getBattle:()=>battleSession?JSON.parse(JSON.stringify(battleSession)):null,startIslandBattle,finishIslandBattle,battleAction,getIndustry:()=>({factory:INDUSTRY.factory,ship:INDUSTRY.ship,overview:industrialOverview,metrics:INDUSTRY.metrics(performance.now())}),getRenderQuality:()=>renderQuality?.current?.(),getTouchCamera:()=>({yaw:cameraYaw,pitch:cameraPitch,zoom:cameraZoom,pan:{...cameraPan},active:gestures?.isActive?.()||false}),getRocketSpectatorPose:(lift,aspect=.5)=>rocketSpectatorPose(lift,aspect),launchRocket:beginRocketLaunch,getFishingStage:()=>fishing.stage,fishAction,stopFishing,getRoom:()=>indoor.room,enterRoom,leaveRoom,openRoomDialogue,closeRoomDialogue,getNear:()=>findNearby(),getMokoPose:()=>({...mokoPose}),updateMoko,getSpeechActor:()=>speech.actor,updateSpeechPosition,getClock:()=>({day:state.day,dateKey:state.realDateKey,minutes:state.timeMinutes,phase:DAYLIGHT.phaseOf(state.timeMinutes).id}),syncClock:syncRealClock,getWatering:()=>({active:watering.active,index:watering.index}),cropGrowth,plotActionLabel,previewWaterMesh:()=>{const b=new MeshBuilder();window.KomorebiWatering?.draw(b,performance.now()+500,watering,state,farmPlots[watering.index]);return b.toFloat()}};}catch(err){console.error(err);$('loadingBanner').hidden=true;$('errorMessage').hidden=false;$('errorMessage').textContent='⚠️ 3D表示を開始できませんでした。SafariでWeb公開したURLを開いてください。詳細: '+String(err.message||err)}}
+ requestAnimationFrame(render);window.__komorebiTest={getState:()=>JSON.parse(JSON.stringify(state)),walkBy:(dx,dz,now=performance.now())=>movePlayer(dx,dz,now),canWalkAt:(x,z,now=performance.now())=>canPlayerWalk(x,z,walkingObstacles(now)),getIslandBounds:()=>({grass:EXPANSION.grass,sand:EXPANSION.sand}),getRedevelopment:()=>({progress:state.redevelopmentProgress,stage:REDEVELOPMENT.stage(state.redevelopmentProgress),overview:overviewMode}),getSeaLine:()=>({island:state.currentIsland,rides:state.seaLineRides,riding:railRide.active,progress:railRide.progress,from:railRide.from,to:railRide.to,panorama:seaLineOverview}),boardTrain:beginSeaJourney,updateTrain:updateSeaRide,moveTo:(x,z)=>{state.x=x;state.z=z;nearest=findNearby();setContext()},interact,saveNow,openPanel,price,vertices:worldVerts,getFestival:()=>({active:festivalShow,pitch:cameraPitch,zoom:cameraZoom}),getAirshow:()=>AIRSHOW?.phase(performance.now()),startAirshow,getCameraMovement:(x,y)=>screenMoveVector(x,y,indoor.room?0:viewHeading()),getCameraHeading:()=>viewHeading(),exitOverviewForMovement:leaveOverviewForMovement,getSpaceport:()=>({bounds:SPACE.bounds,pad:SPACE.pad,phase:SPACE.phase(performance.now()),camera:rocketCameraActive,view:rocketCameraMode,origin:rocketViewOrigin&&{...rocketViewOrigin}}),getDistantRocketPose:(lift,aspect=.5,origin)=>distantRocketSpectatorPose(lift,aspect,origin),getLaunchAudio:()=>({available:!!LAUNCH_AUDIO,enabled:LAUNCH_AUDIO?.enabled?.()??false}),getKart:()=>KART.getState(),startKartRace,stopKartRace,getBattle:()=>battleSession?JSON.parse(JSON.stringify(battleSession)):null,startIslandBattle,finishIslandBattle,battleAction,tickBattleCinematic,getIndustry:()=>({factory:INDUSTRY.factory,ship:INDUSTRY.ship,overview:industrialOverview,metrics:INDUSTRY.metrics(performance.now())}),getRenderQuality:()=>renderQuality?.current?.(),getTouchCamera:()=>({yaw:cameraYaw,pitch:cameraPitch,zoom:cameraZoom,pan:{...cameraPan},active:gestures?.isActive?.()||false}),getRocketSpectatorPose:(lift,aspect=.5)=>rocketSpectatorPose(lift,aspect),launchRocket:beginRocketLaunch,getFishingStage:()=>fishing.stage,fishAction,stopFishing,getRoom:()=>indoor.room,enterRoom,leaveRoom,openRoomDialogue,closeRoomDialogue,getNear:()=>findNearby(),getMokoPose:()=>({...mokoPose}),updateMoko,getSpeechActor:()=>speech.actor,updateSpeechPosition,getClock:()=>({day:state.day,dateKey:state.realDateKey,minutes:state.timeMinutes,phase:DAYLIGHT.phaseOf(state.timeMinutes).id}),syncClock:syncRealClock,getWatering:()=>({active:watering.active,index:watering.index}),cropGrowth,plotActionLabel,previewWaterMesh:()=>{const b=new MeshBuilder();window.KomorebiWatering?.draw(b,performance.now()+500,watering,state,farmPlots[watering.index]);return b.toFloat()}};}catch(err){console.error(err);$('loadingBanner').hidden=true;$('errorMessage').hidden=false;$('errorMessage').textContent='⚠️ 3D表示を開始できませんでした。SafariでWeb公開したURLを開いてください。詳細: '+String(err.message||err)}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 
