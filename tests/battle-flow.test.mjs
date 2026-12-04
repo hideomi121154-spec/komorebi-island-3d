@@ -69,6 +69,10 @@ test('live island battle starts from visible button and 3D command UI, wins rewa
  assert.equal(node('battleEndBtn').hidden,true,'victory button waits until the winning cinematic ends');
  clock(10403);
  api.tickBattleCinematic();
+ assert.equal(node('battleResultBanner').hidden,false);
+ assert.equal(node('battleResultTitle').textContent,'勝利！');
+ assert.equal(node('battleEndBtn').hidden,true,'celebration must finish before returning');
+ clock(12203);api.tickBattleCinematic();
  assert.equal(node('battleEndBtn').hidden,false);
  assert.equal(node('app').classList.contains('battle-animating'),false);
  assert.equal(api.battleAction('thunder'),false,'victory cannot pay again');
@@ -117,4 +121,21 @@ test('battle sound button toggles and the game remains playable without an Audio
  assert.equal(api.battleAction('quick'),true);
  api.finishIslandBattle();
  assert.equal(api.getBattle(),null);
+});
+
+test('defeat has its own result sequence and never awards victory coins',()=>{
+ const {api,node,clock}=boot(),coins=api.getState().coins;
+ api.startIslandBattle();
+ let t=0;
+ for(let i=0;i<24&&api.getBattle().phase==='command';i++){
+  clock(t);
+  if(!api.battleAction('friend'))assert.equal(api.battleAction('quick'),true);
+  t+=3500;clock(t);api.tickBattleCinematic();
+ }
+ const s=api.getBattle();assert.equal(s.result,'lose');
+ assert.equal(node('battleResultTitle').textContent,'敗北');
+ clock(t+1800);api.tickBattleCinematic();
+ assert.equal(node('battleEndBtn').hidden,false);
+ assert.equal(api.getState().coins,coins);
+ assert.equal(api.getState().battleWins,0);
 });
