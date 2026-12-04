@@ -30,7 +30,7 @@ function boot(){
  const context={window:{addEventListener(){},devicePixelRatio:1},document,navigator:{},performance:{now:()=>now},console,
    requestAnimationFrame(){},setTimeout(){return 1},clearTimeout(){},
    localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}};
- for(const script of ['daynight.js','moko3d.js','expansion3d.js','redevelopment3d.js','sealine3d.js','battle3d.js','battle-effects.js','game.js'])
+ for(const script of ['daynight.js','moko3d.js','expansion3d.js','redevelopment3d.js','sealine3d.js','battle3d.js','battle-effects.js','battle-audio.js','game.js'])
   new Script(src(script)).runInNewContext(context);
  const start=events.get('DOMContentLoaded');assert.ok(start);start();
  const api=context.window.__komorebiTest;assert.ok(api,'game boots with commercial island');
@@ -104,6 +104,17 @@ test('back button restores compact battle commands without ending the duel',()=>
  assert.equal(node('battleActions').hidden,false);
  assert.equal(node('battleMoves').hidden,true);
  assert.equal(api.getBattle().phase,'command');
+ api.finishIslandBattle();
+ assert.equal(api.getBattle(),null);
+});
+
+test('battle sound button toggles and the game remains playable without an AudioContext',()=>{
+ const {api,node}=boot();assert.equal(api.startIslandBattle(),true);
+ assert.equal(node('battleAudioBtn').hidden,false);
+ assert.equal(node('battleAudioBtn')['aria-pressed'],'true');
+ node('battleAudioBtn')._handlers.get('click')();
+ assert.equal(node('battleAudioBtn')['aria-pressed'],'false');
+ assert.equal(api.battleAction('quick'),true);
  api.finishIslandBattle();
  assert.equal(api.getBattle(),null);
 });
