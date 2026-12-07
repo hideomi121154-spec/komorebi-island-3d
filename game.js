@@ -1028,7 +1028,10 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  const indoorShade=roomActive?.06:battleSession?.active?.06:lighting.darkness;
  gl.clearColor(roomActive?.86:lighting.top[0],roomActive?.84:lighting.top[1],roomActive?.77:lighting.top[2],1);
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- if(!roomActive&&skyRenderer)skyRenderer.draw(lighting.top,lighting.horizon,{enhanced:!!NATURE&&!battleSession?.active&&useEnhancedGraphics(),view:lookAt(eye,center,[0,1,0]),fov:viewFov*Math.PI/180,aspect,sun:NATURE?.sunDirection(sceneMinutes),darkness:lighting.darkness,time:reducedMotion?0:now*.001});
+ if(!roomActive&&skyRenderer){
+  if(NATURE&&!battleSession?.active&&useEnhancedGraphics())skyRenderer.draw(lighting.top,lighting.horizon,{enhanced:true,view:lookAt(eye,center,[0,1,0]),fov:viewFov*Math.PI/180,aspect,sun:NATURE?.sunDirection(sceneMinutes),darkness:lighting.darkness,time:reducedMotion?0:now*.001});
+  else skyRenderer.draw(lighting.top,lighting.horizon);
+ }
  if(!roomActive&&!battleSession?.active&&festivalRenderer)festivalRenderer.draw(festivalClock,fireworksIntensity,canvas.width/Math.max(1,canvas.clientWidth||1),reducedMotion);
  gl.useProgram(prog);
  gl.uniform1f(uOpacity,1);

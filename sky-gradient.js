@@ -65,8 +65,8 @@ function createRenderer(gl){
    gl.enableVertexAttribArray(attr);
    gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);
    gl.uniform3fv(top,topColor);gl.uniform3fv(horizon,horizonColor);
-   const enhanced=enhancedAvailable&&!!options.enhanced&&!!options.view;
-   gl.uniform1f(uniforms.uEnhanced,enhanced?1:0);
+   const enhanced=enhancedAvailable&&!!options.enhanced&&!!options.view&&typeof gl.uniform1f==='function'&&typeof gl.uniform2f==='function';
+   gl.uniform1f?.(uniforms.uEnhanced,enhanced?1:0);
    if(enhanced){
     const v=options.view,t=Math.tan(options.fov/2);
     gl.uniform3fv(uniforms.uRight,[v[0],v[4],v[8]]);
