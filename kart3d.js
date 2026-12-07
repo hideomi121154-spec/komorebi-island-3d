@@ -1,4 +1,4 @@
-/* こもれび島3D kart circuit — dependency-free 8-kart racing on the same island scene. */
+/* FREEDOM ISLAND kart circuit — dependency-free 8-kart racing on the same island scene. */
 (()=>{
 'use strict';
 const E=window.KomorebiExpansion;
@@ -12,7 +12,7 @@ const ITEM_ICONS={turbo:'⚡',bubble:'🫧',seed:'🌰',gust:'🍃',star:'🌟'}
 const ITEM_NAMES={turbo:'ターボ',bubble:'バリア',seed:'木の実ショット',gust:'追い風',star:'スター'};
 // Fictional event partners, unrelated to real companies or their trademarks.
 const SPONSORS=[
- {code:'KOMO',name:'こもれびモーターズ',color:'#69afb0',accent:'#ffe6a8'},
+ {code:'KOMO',name:'フリーダムモーターズ',color:'#69afb0',accent:'#ffe6a8'},
  {code:'MINT',name:'ミントエナジー',color:'#79b88b',accent:'#f7edb7'},
  {code:'NOVA',name:'ノヴァテック',color:'#7d9abb',accent:'#f9d7cd'},
  {code:'WAVE',name:'ウェーブマリン',color:'#73b7ce',accent:'#e9ebd0'},
@@ -274,7 +274,7 @@ function drawKart(b,x,z,yaw,color,isPlayer=false,drift=false,variation=0,effects
  if(effects?.shield>0)b.sphere(0,1.03,-.12,1.43,1.20,1.71,'#b0dfe2',5,7);
  b.clearTransform();
 }
-const PILOTS=['こもれび','ミント','そら','あかね','しおかぜ','ルナ','こはく','モモ'];
+const PILOTS=['フリーダム','ミント','そら','あかね','しおかぜ','ルナ','こはく','モモ'];
 function forecastGrid(seed=1){
  let x=(Number(seed)>>>0)||1;const random=()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296;};
  return PILOTS.map((name,index)=>{
@@ -480,7 +480,7 @@ function updateHud(force=false){
   const itemBtn=document.getElementById('kartItem');
   if(itemBtn){itemBtn.textContent=race.item?ITEM_ICONS[race.item]+' '+ITEM_NAMES[race.item]:'🎁 アイテム';itemBtn.disabled=!race.item||race.countdown>0||race.finished;}
  const lap=Math.min(LAPS,Math.max(1,1+Math.floor((p.distance-START)/length)));
- if(label)label.textContent=race.finished?'🏁 GOAL！ '+race.finishPlace+'位 / 8台':race.countdown>0?'🏎️ '+Math.ceil(race.countdown)+'…':race.rescueFlash>0?'🔄 コースに復帰！':race.jumpTimer>0?'🪽 海風ジャンプ！':race.star>0?'🌟 スター無敵！':race.shield>0?'🫧 バリア展開中！':race.item?'🎁 '+ITEM_NAMES[race.item]+'を使おう':VENUES.some(v=>{const spot=venuePosition(v);return Math.hypot(p.x-spot.x,p.z-spot.z)<23})?'📣 観客席から大歓声！':p.boost>0?'⚡ ターボ加速！':p.drift>.7?'💨 ドリフトチャージ！':'🏎️ こもれびカート';
+ if(label)label.textContent=race.finished?'🏁 GOAL！ '+race.finishPlace+'位 / 8台':race.countdown>0?'🏎️ '+Math.ceil(race.countdown)+'…':race.rescueFlash>0?'🔄 コースに復帰！':race.jumpTimer>0?'🪽 海風ジャンプ！':race.star>0?'🌟 スター無敵！':race.shield>0?'🫧 バリア展開中！':race.item?'🎁 '+ITEM_NAMES[race.item]+'を使おう':VENUES.some(v=>{const spot=venuePosition(v);return Math.hypot(p.x-spot.x,p.z-spot.z)<23})?'📣 観客席から大歓声！':p.boost>0?'⚡ ターボ加速！':p.drift>.7?'💨 ドリフトチャージ！':'🏎️ フリーダムカート';
  if(meta)meta.textContent='順位 '+race.placement+'/8 · '+lap+'/'+LAPS+'周 · '+Math.round(p.speed*9)+' km/h · '+timeString(race.elapsed);
  drawMiniMap();
 }
@@ -530,6 +530,6 @@ function bindControls(onQuit){
  document.getElementById('kartRestart')?.addEventListener('click',start);
  if(typeof window!=='undefined')window.addEventListener('blur',()=>Object.keys(controls).forEach(k=>controls[k]=false));
 }
-const places=[{id:'kartTrack',x:34,z:60,r:3.0,icon:'🏎️',name:'こもれび群島グランプリ'}];
+const places=[{id:'kartTrack',x:34,z:60,r:3.0,icon:'🏎️',name:'フリーダム群島グランプリ'}];
 window.KomorebiKart={CENTER,LAND,WIDTH,LAPS,length,COURSE_BOUNDS,ITEM_DISTANCES,JUMP_DISTANCES,ITEM_TYPES,SPONSORS,VENUES,venuePosition,forecastGrid,places,at,roadNearest,useItem,drawTerrain,drawStatic,drawDynamic,start,stop,rescue,toggleAuto,setInput,active:()=>race.active,finished:()=>race.finished,camera,step,bindControls,keyInput,getState:()=>({active:race.active,finished:race.finished,spectator:race.spectator,grid:race.grid.map(x=>({...x})),finishOrder:[...race.finishOrder],item:race.item,pickups:race.pickups,shield:race.shield,star:race.star,jumpTimer:race.jumpTimer,jumps:race.jumps,lap:race.player?Math.min(LAPS,1+Math.floor((race.player.distance-START)/length)):0,autoDrive:race.autoDrive,offTrackTime:race.offTrackTime,place:race.placement,elapsed:race.elapsed,player:race.player&&{...race.player},opponents:race.opponents.map(a=>({...a}))})};
 })();
