@@ -13,7 +13,7 @@ const canvas = $('gameCanvas');
  const CAMERA_GESTURES=window.KomorebiCameraGestures||null;
  const reducedMotion=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const renderQuality=QUALITY?.create({mode:QUALITY.modeFromSearch(typeof location==='undefined'?'':location.search)})||null;
- const visualDetail=new URLSearchParams(location.search).get('graphics')!=='classic';
+ const visualDetail=typeof location==='undefined'||!/(?:^|[?&])graphics=classic(?:&|$)/.test(location.search||'');
  let enhancedShaderAvailable=true,visualReduced=false;
  const useEnhancedGraphics=()=>{
   const q=renderQuality?.current();
