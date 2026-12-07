@@ -4,8 +4,8 @@
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#12384c;color:white;font:15px system-ui,sans-serif}canvas{display:block;width:100%;height:100%}#hud{position:absolute;inset:env(safe-area-inset-top,0px) 0 auto;padding:12px;display:flex;justify-content:space-between;align-items:start;gap:6px;pointer-events:none}.panel{background:#102b3ddd;border:1px solid #ffffff35;border-radius:12px;padding:10px 13px;backdrop-filter:blur(8px)}small{font-size:11px;color:#b8d8e8}#status{font-size:20px;font-weight:800}#order{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.num{width:23px;height:24px;border-radius:4px;display:grid;place-items:center;font-weight:800;border:1px solid #ffffff50}#controls{position:absolute;bottom:0;left:0;right:0;display:flex;gap:7px;flex-wrap:wrap;justify-content:center;padding:10px 9px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,#071a29c9)}button,a{border:1px solid #ffffff45;border-radius:9px;background:#183c51;color:white;padding:11px 12px;text-decoration:none;font-weight:700;font-size:13px;cursor:pointer;touch-action:manipulation}button.primary{background:#17836e}button:disabled{opacity:.55}#focus{color:white;background:#183c51;border:1px solid #ffffff45;border-radius:9px;padding:7px}#notice{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;max-width:90%;padding:17px 21px;pointer-events:none}#notice:empty{display:none}#notice strong{font-size:25px}#notice p{margin:8px 0 0;font-size:13px}#err{position:absolute;inset:30% 10% auto;text-align:center;background:#102b3d;padding:20px;border-radius:12px}#err[hidden]{display:none}@media(max-width:500px){#hud{padding:8px}.panel{padding:8px}#status{font-size:17px}button,a{padding:10px 9px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script></head>
-<body><canvas id="view"></canvas><div id="hud"><div class="panel"><small>KOMOREBI BOAT GP / PROTOTYPE 01</small><div id="status">準備中</div><small id="time">0.0 s</small><div id="order"></div></div><div class="panel"><small>注目艇</small><br><select id="focus" style="pointer-events:auto"><option value="0">1号艇</option><option value="1">2号艇</option><option value="2">3号艇</option><option value="3">4号艇</option><option value="4">5号艇</option><option value="5">6号艇</option></select><div id="speed">0 km/h</div></div></div>
-<div id="notice" class="panel"><strong>こもれび BOAT GP</strong><p>6艇の自動レース・3周<br>スタートを押して観戦</p></div><div id="controls"><button class="primary" id="start" disabled>レース開始</button><button id="camera">追走視点</button><button id="over">全体視点</button><button id="driver">選手目線</button><a href="./index.html">島に戻る</a></div><div id="err" hidden>3Dの読み込みに失敗しました。通信環境やWebGLの設定を確認してください。<p><a href="./index.html">島に戻る</a></p></div>
+<body><canvas id="view"></canvas><div id="hud"><div class="panel"><small>KOMOREBI BOAT GP / PROTOTYPE 02</small><div id="status">準備中</div><small id="time">0.0 s</small><div id="order"></div></div><div class="panel"><small>注目艇</small><br><select id="focus" style="pointer-events:auto"><option value="0">1号艇</option><option value="1">2号艇</option><option value="2">3号艇</option><option value="3">4号艇</option><option value="4">5号艇</option><option value="5">6号艇</option></select><div id="speed">0 km/h</div></div></div>
+<div id="notice" class="panel"><strong>こもれび BOAT GP</strong><p>6艇の自動レース・3周<br>スタートを押して観戦</p></div><div id="controls"><button class="primary" id="start" disabled>レース開始</button><button id="camera">追走視点</button><button id="over">全体視点</button><button id="driver">選手目線</button><button id="boardPick" type="button">掲示板画像</button><input id="boardFile" type="file" accept="image/*" hidden><a href="./index.html">島に戻る</a></div><div id="err" hidden>3Dの読み込みに失敗しました。通信環境やWebGLの設定を確認してください。<p><a href="./index.html">島に戻る</a></p></div>
 <script type="module">
 (async()=>{try{
 const THREE=await import('three');
@@ -33,8 +33,25 @@ box(scene,10,2,78,concrete,-83,-.5,0);box(scene,10,2,78,concrete,83,-.5,0);
 for(let j=0;j<5;j++){box(scene,112,1.2,2.3,j%2?white:concrete,0,.6+j*1.05,-33-j*1.5,true)}
 box(scene,116,.65,12,roof,0,7,-39,true);
 for(let x=-55;x<=55;x+=11)box(scene,.65,7,.65,dark,x,3.5,-43,true);
-const sign=()=>{const c=document.createElement('canvas');c.width=1024;c.height=192;const k=c.getContext('2d');k.fillStyle='#132f41';k.fillRect(0,0,1024,192);k.fillStyle='#fff';k.font='bold 76px sans-serif';k.textAlign='center';k.fillText('KOMOREBI BOAT GP',512,114);k.fillStyle='#53d9d0';k.font='28px sans-serif';k.fillText('ISLAND RACING ARENA',512,158);return new THREE.CanvasTexture(c)};
-box(scene,24,4,1,dark,0,8.8,-40,true);const board=mesh(scene,new THREE.PlaneGeometry(23,3.8),new THREE.MeshBasicMaterial({map:sign()}),0,8.8,-39.48);
+// Full-width six-racer billboard. A 3:1 surface keeps the supplied artwork uncropped.
+const boardCanvas=document.createElement('canvas');boardCanvas.width=1536;boardCanvas.height=512;
+const boardCtx=boardCanvas.getContext('2d'),boardTexture=new THREE.CanvasTexture(boardCanvas);
+boardTexture.colorSpace=THREE.SRGBColorSpace;boardTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+boardCtx.fillStyle='#132f41';boardCtx.fillRect(0,0,1536,512);boardCtx.fillStyle='#fff';boardCtx.textAlign='center';boardCtx.font='bold 112px sans-serif';boardCtx.fillText('MAMO BOAT',768,240);boardCtx.fillStyle='#53d9d0';boardCtx.font='48px sans-serif';boardCtx.fillText('DEMO RACE / 6 RACERS',768,330);
+box(scene,24,8.5,1,dark,0,10.9,-40,true);
+const board=mesh(scene,new THREE.PlaneGeometry(23,23/3),new THREE.MeshBasicMaterial({map:boardTexture,toneMapped:false}),0,10.9,-39.48);
+const led=new THREE.MeshBasicMaterial({color:'#80ecff',toneMapped:false});
+for(const side of [-1,1])box(scene,.13,7.85,.07,led,side*11.77,10.9,-39.42);
+const boardKey='mamoBoat.next.lineup.v1';let boardRequest=0;
+function setBoardArt(src,remember=false){
+ const ticket=++boardRequest,img=new Image();
+ img.onload=()=>{if(ticket!==boardRequest)return;boardCtx.fillStyle='#0a1422';boardCtx.fillRect(0,0,1536,512);const k=Math.min(1536/img.width,512/img.height),w=img.width*k,h=img.height*k;boardCtx.drawImage(img,(1536-w)/2,(512-h)/2,w,h);boardTexture.needsUpdate=true;if(remember){try{localStorage.setItem(boardKey,boardCanvas.toDataURL('image/jpeg',.92));$('boardPick').textContent='掲示板画像 ✓';}catch(e){$('boardPick').textContent='掲示板画像（今回のみ）';}}};
+ img.onerror=()=>{if(ticket===boardRequest&&remember)alert('画像を読み込めませんでした。JPEGまたはPNGを選んでください。');};img.src=src;
+}
+let cachedBoard=null;try{cachedBoard=localStorage.getItem(boardKey)}catch(e){}
+setBoardArt(cachedBoard||'./board-demo-race.jpg');
+$('boardPick').onclick=()=>$('boardFile').click();
+$('boardFile').onchange=()=>{const f=$('boardFile').files?.[0];if(!f)return;if(f.size>15*1024*1024){alert('15MB以下の画像を選んでください。');return;}const reader=new FileReader();reader.onload=()=>setBoardArt(reader.result,true);reader.onerror=()=>alert('画像ファイルを開けませんでした。');reader.readAsDataURL(f);$('boardFile').value='';};
 for(let i=0;i<6;i++){const x=-40+i*4;box(scene,3.5,.7,5,concrete,x,.25,31,true);box(scene,3.4,.3,5.4,roof,x,3.1,31,true);box(scene,.22,2.8,.22,dark,x-1.5,1.6,33);box(scene,.22,2.8,.22,dark,x+1.5,1.6,33)}
 for(const x of [-H,H]){mesh(scene,new THREE.CylinderGeometry(.75,1.15,.38,24),white,x,.17,0,true);mesh(scene,new THREE.CylinderGeometry(.09,.62,1.35,24),red,x,.91,0,true);mesh(scene,new THREE.CylinderGeometry(.35,.53,.3,24),white,x,.62,0,true)}
 for(let j=0;j<10;j++)box(scene,.25,.02,.85,j%2?dark:white,0,.025,8.5+j*.93);
