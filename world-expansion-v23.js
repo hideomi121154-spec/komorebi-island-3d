@@ -1,4 +1,4 @@
-/* Komorebi Island — v2.3 expansion districts.
+/* FREEDOM ISLAND — v2.3 expansion districts.
  * Keeps all prior save coordinates, stations, collectible indexes and building IDs.
  * Adds low-poly scenery via the existing MeshBuilder; no new 3D engine or assets.
  */
@@ -16,7 +16,7 @@ const cityPlaces=[
  {id:'cityMarina',x:68.0,z:-.3,r:2.1,icon:'⛵',name:'マリーナ広場'}
 ];
 const homePlaces=[
- {id:'westVillage',x:-21.1,z:-2.25,r:2.25,icon:'🏘️',name:'こもれび西町'},
+ {id:'westVillage',x:-21.1,z:-2.25,r:2.25,icon:'🏘️',name:'フリーダム西町'},
  {id:'westResidences',x:-18.0,z:11.7,r:2.2,icon:'🏡',name:'丘の住宅街'},
  {id:'hillPark',x:-12.4,z:15.3,r:2.2,icon:'🌄',name:'見晴らし公園'}
 ];
