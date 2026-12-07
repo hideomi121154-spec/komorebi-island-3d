@@ -13,6 +13,13 @@ const canvas = $('gameCanvas');
  const CAMERA_GESTURES=window.KomorebiCameraGestures||null;
  const reducedMotion=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const renderQuality=QUALITY?.create({mode:QUALITY.modeFromSearch(typeof location==='undefined'?'':location.search)})||null;
+ const visualDetail=new URLSearchParams(location.search).get('graphics')!=='classic';
+ let enhancedShaderAvailable=true,visualReduced=false;
+ const useEnhancedGraphics=()=>{
+  const q=renderQuality?.current();
+  if(q?.mode==='auto'&&q.limit<1.8)visualReduced=true;
+  return visualDetail&&enhancedShaderAvailable&&!visualReduced&&q?.mode!=='battery'&&q?.mode!=='balanced';
+ };
 const MOKO=window.KomorebiMoko;
 if(!MOKO)throw Error('moko3d.js is required');
 const EXPANSION=window.KomorebiExpansion;
@@ -580,11 +587,59 @@ function drawCityNightLights(now,shade){
 
 function buildRocketDynamic(now){const b=new MeshBuilder();SPACE.drawRocket(b,now);return b.toFloat()}
 let ctx2d=null, softwareWorld=null, lastSoftwareDraw=0,viewFov=48;
-let gl=null,prog=null,positionLoc=-1,normalLoc=-1,colorLoc=-1,uView=null,uProj=null,uFog=null,uLight=null,uFestivalTint=null,uFestivalGlow=null,uOpacity=null,uBattleLook=null,festivalRenderer=null,worldFestivalRenderer=null,skyRenderer=null,worldBuffer=null,dynamicBuffer=null,rocketBuffer=null,worldVerts=0,camFocus={x:state.x,z:state.z},overviewMode=true,seaLineOverview=(typeof location!=='undefined'&&new URLSearchParams(location.search).get('view')==='sealine'),cameraZoom=1,cameraPitch=0,cameraYaw=0,festivalShow=false,festivalStartedAt=0,lastRareBurstKey=null,fireworksAudio=null,airshowLookAmount=0,airshowTarget={x:0,y:38,z:-15},airshowAutoDay=null,rocketCameraActive=false,rocketCameraMode='pad',rocketViewOrigin=null,rocketPriorView=null,industrialOverview=false;
+let gl=null,prog=null,positionLoc=-1,normalLoc=-1,colorLoc=-1,uView=null,uProj=null,uFog=null,uLight=null,uFestivalTint=null,uFestivalGlow=null,uOpacity=null,uBattleLook=null,uDetail=null,uSurface=null,uSceneTime=null,uEye=null,uSkyTint=null,uActors=null,festivalRenderer=null,worldFestivalRenderer=null,skyRenderer=null,worldBuffer=null,dynamicBuffer=null,rocketBuffer=null,worldVerts=0,camFocus={x:state.x,z:state.z},overviewMode=true,seaLineOverview=(typeof location!=='undefined'&&new URLSearchParams(location.search).get('view')==='sealine'),cameraZoom=1,cameraPitch=0,cameraYaw=0,festivalShow=false,festivalStartedAt=0,lastRareBurstKey=null,fireworksAudio=null,airshowLookAmount=0,airshowTarget={x:0,y:38,z:-15},airshowAutoDay=null,rocketCameraActive=false,rocketCameraMode='pad',rocketViewOrigin=null,rocketPriorView=null,industrialOverview=false;
 const vShader=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;uniform mat4 uProjection;uniform mat4 uView;uniform mediump float uBattleLook;varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;void main(){vec4 p=uView*vec4(aPos,1.0);gl_Position=uProjection*p;vec3 n=normalize(aNormal);vec3 sunDir=normalize(vec3(0.5,0.92,0.45));float sun=max(0.0,dot(n,sunDir));float skyFill=0.5+0.5*n.y;float ambient=mix(0.64,0.81,skyFill);float diffuse=0.31*sun;float bounce=0.045*max(0.0,-n.y);if(aColor.r<0.0){vec3 base=vec3(-aColor.r-1.0,aColor.gb);float band=mix(0.76,1.04,smoothstep(0.18,0.38,sun));vec3 eyeDir=normalize(-p.xyz);vec3 viewNormal=normalize(mat3(uView)*n);float rim=1.0-smoothstep(0.08,0.28,abs(dot(viewNormal,eyeDir)));vColor=mix(base*band,base*0.34,rim*0.72);}else{vColor=aColor*(ambient+diffuse+bounce);}if(uBattleLook>0.5){vec3 key=normalize(vec3(-0.55,0.85,0.38));vec3 fill=normalize(vec3(0.65,0.4,-0.7));float direct=max(dot(n,key),0.0);float back=max(dot(n,fill),0.0);vec3 vn=normalize(mat3(uView)*n);float rim=pow(1.0-clamp(abs(dot(vn,normalize(-p.xyz))),0.0,1.0),3.0);vColor=aColor*(vec3(0.52,0.60,0.65)+vec3(0.52,0.43,0.30)*direct+vec3(0.07,0.13,0.12)*back)+vec3(0.055,0.075,0.045)*rim;}vWorld=aPos;vNormal=n;vDepth=length(p.xyz);}`;
-const fShader=`precision mediump float;varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;uniform mediump float uBattleLook;uniform vec3 uFog;uniform float uBrightness;uniform vec3 uFestivalTint;uniform float uFestivalGlow;uniform float uOpacity;float grain(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*4375.0);}float fieldNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1.0,0.0)),f.x),mix(grain(i+vec2(0.0,1.0)),grain(i+vec2(1.0,1.0)),f.x),f.y);}void main(){float distanceFog=smoothstep(42.0,145.0,vDepth);float fogAmount=distanceFog*0.22;vec3 c=mix(vColor,uFog,fogAmount);if(uBattleLook>0.5){vec3 base=vColor;if(vWorld.y<0.025&&vNormal.y>0.7){float n=fieldNoise(vWorld.xz*8.0)*0.65+fieldNoise(vWorld.xz*1.5)*0.35;base*=0.89+0.22*n;}float haze=smoothstep(9.5,31.0,vDepth)*0.52;c=mix(base,uFog,haze);}vec3 night=mix(c,c*vec3(0.22,0.34,0.58),clamp(uBrightness,0.0,1.0));gl_FragColor=vec4(clamp(night+uFestivalTint*uFestivalGlow,0.0,1.0),uOpacity);}`;
+const fShader=`precision mediump float;
+varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;
+uniform mediump float uBattleLook;uniform vec3 uFog;uniform float uBrightness;
+uniform vec3 uFestivalTint;uniform float uFestivalGlow;uniform float uOpacity;
+uniform float uDetail;uniform float uSurface;uniform float uSceneTime;uniform vec3 uEye;uniform vec3 uSkyTint;uniform vec4 uActors;
+float grain(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*4375.0);}
+float fieldNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1.0,0.0)),f.x),mix(grain(i+vec2(0.0,1.0)),grain(i+vec2(1.0,1.0)),f.x),f.y);}
+float shadeBox(vec2 p,vec2 center,vec2 halfSize){return 1.0-smoothstep(0.03,0.95,length(max(abs(p-center)-halfSize,0.0)));}
+float shadeActor(vec2 p,vec2 center){vec2 d=(p-center+vec2(0.13,0.13))/vec2(0.62,0.42);return 1.0-smoothstep(0.10,1.0,length(d));}
+vec3 waterColor(vec2 p){
+ float t=uSceneTime,fade=1.0-smoothstep(22.0,90.0,vDepth);
+ float a=sin(dot(p,vec2(1.7,2.4))+t*1.4),b=sin(dot(p,vec2(-2.8,1.1))-t*1.1),c=sin(dot(p,vec2(4.1,3.3))+t*0.8);
+ vec3 waveN=normalize(vec3((a*0.11+b*0.05)*fade,1.0,(b*0.10+c*0.035)*fade));
+ vec3 eyeDir=normalize(uEye-vWorld);
+ float fresnel=pow(1.0-clamp(dot(waveN,eyeDir),0.0,1.0),3.0);
+ float glint=pow(max(0.0,dot(reflect(-normalize(vec3(0.5,0.92,0.45)),waveN),eyeDir)),32.0);
+ vec3 teal=mix(vec3(0.17,0.51,0.57),vec3(0.42,0.76,0.77),0.54+0.18*a*fade+0.13*b*fade);
+ return mix(teal,uSkyTint,0.13+0.47*fresnel)+vec3(0.95,0.88,0.65)*glint*0.34*(1.0-uBrightness)+vec3(0.03,0.07,0.07)*smoothstep(0.78,1.0,c)*fade;
+}
+void main(){
+ float fogAmount=smoothstep(42.0,145.0,vDepth)*0.22;
+ vec3 base=vColor;
+ if(uDetail>0.5){
+  vec3 n=normalize(vNormal);vec2 p=vWorld.xz;
+  float detailFade=1.0-smoothstep(13.0,49.0,vDepth);
+  if(uSurface>0.5&&uSurface<1.5){if(n.y>0.5)base=waterColor(p);}
+  else if(uSurface>1.5&&n.y>0.65){
+   bool pond=length((p-vec2(-7.0,6.0))/vec2(2.73,2.03))<1.0&&vWorld.y>0.029&&vWorld.y<0.065&&base.b>base.r;
+   if(pond){base=mix(base,waterColor(p),0.57);}
+   else{
+    float coarse=sin(p.x*3.7+sin(p.y*2.1))*sin(p.y*3.1);
+    float fine=sin(p.x*22.3+p.y*14.1)*sin(p.y*23.9-p.x*9.7);
+    base*=1.0+(0.042*coarse+0.018*fine*detailFade);
+    float shadow=max(shadeBox(p,vec2(-6.30,-5.32),vec2(1.85,1.70)),shadeBox(p,vec2(5.70,-5.32),vec2(2.20,1.72)));
+    shadow=max(shadow,max(shadeActor(p,uActors.xy),shadeActor(p,uActors.zw)));
+    base*=1.0-shadow*0.24;
+   }
+  }
+  else if(uSurface<0.5){
+   float sun=max(0.0,dot(n,normalize(vec3(0.5,0.92,0.45))));
+   base*=mix(vec3(0.91,0.95,1.02),vec3(1.06,1.025,0.96),sun);
+  }
+ }
+ vec3 c=mix(base,uFog,fogAmount);
+ if(uBattleLook>0.5){vec3 battleBase=vColor;if(vWorld.y<0.025&&vNormal.y>0.7){float n=fieldNoise(vWorld.xz*8.0)*0.65+fieldNoise(vWorld.xz*1.5)*0.35;battleBase*=0.89+0.22*n;}float haze=smoothstep(9.5,31.0,vDepth)*0.52;c=mix(battleBase,uFog,haze);}
+ vec3 night=mix(c,c*vec3(0.22,0.34,0.58),clamp(uBrightness,0.0,1.0));
+ gl_FragColor=vec4(clamp(night+uFestivalTint*uFestivalGlow,0.0,1.0),uOpacity);
+}`;
 function makeShader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error('Shader error: '+gl.getShaderInfoLog(s));return s}
-function initializeGL(){gl=canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:false})||canvas.getContext('experimental-webgl',{alpha:false,antialias:true});if(!gl){ctx2d=canvas.getContext('2d',{alpha:false});if(!ctx2d)throw Error('描画機能が利用できません');softwareWorld=buildStatic();return;}prog=gl.createProgram();gl.attachShader(prog,makeShader(gl.VERTEX_SHADER,vShader));gl.attachShader(prog,makeShader(gl.FRAGMENT_SHADER,fShader));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error('WebGL setup failed: '+gl.getProgramInfoLog(prog));gl.useProgram(prog);positionLoc=gl.getAttribLocation(prog,'aPos');normalLoc=gl.getAttribLocation(prog,'aNormal');colorLoc=gl.getAttribLocation(prog,'aColor');uView=gl.getUniformLocation(prog,'uView');uProj=gl.getUniformLocation(prog,'uProjection');uFog=gl.getUniformLocation(prog,'uFog');uLight=gl.getUniformLocation(prog,'uBrightness');uFestivalTint=gl.getUniformLocation(prog,'uFestivalTint');uFestivalGlow=gl.getUniformLocation(prog,'uFestivalGlow');uOpacity=gl.getUniformLocation(prog,'uOpacity');uBattleLook=gl.getUniformLocation(prog,'uBattleLook');worldBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();rocketBuffer=gl.createBuffer();gl.uniform1f(uOpacity,1);const world=buildStatic();gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);gl.bufferData(gl.ARRAY_BUFFER,world,gl.STATIC_DRAW);worldVerts=world.length/9;gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(.70,.87,.90,1);if(FESTIVAL){try{festivalRenderer=FESTIVAL.createRenderer(gl);worldFestivalRenderer=FESTIVAL.createWorldRenderer(gl)}catch(error){console.warn('Night festival graphics unavailable:',error);festivalRenderer=null}}if(SKY){try{skyRenderer=SKY.createRenderer(gl)}catch(error){console.warn('Sky gradient unavailable:',error);skyRenderer=null}}}
+const classicFragmentShader=`precision mediump float;varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;uniform mediump float uBattleLook;uniform vec3 uFog;uniform float uBrightness;uniform vec3 uFestivalTint;uniform float uFestivalGlow;uniform float uOpacity;float grain(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*4375.0);}float fieldNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1.0,0.0)),f.x),mix(grain(i+vec2(0.0,1.0)),grain(i+vec2(1.0,1.0)),f.x),f.y);}void main(){float distanceFog=smoothstep(42.0,145.0,vDepth);float fogAmount=distanceFog*0.22;vec3 c=mix(vColor,uFog,fogAmount);if(uBattleLook>0.5){vec3 base=vColor;if(vWorld.y<0.025&&vNormal.y>0.7){float n=fieldNoise(vWorld.xz*8.0)*0.65+fieldNoise(vWorld.xz*1.5)*0.35;base*=0.89+0.22*n;}float haze=smoothstep(9.5,31.0,vDepth)*0.52;c=mix(base,uFog,haze);}vec3 night=mix(c,c*vec3(0.22,0.34,0.58),clamp(uBrightness,0.0,1.0));gl_FragColor=vec4(clamp(night+uFestivalTint*uFestivalGlow,0.0,1.0),uOpacity);}`;
+function initializeGL(){gl=canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:false})||canvas.getContext('experimental-webgl',{alpha:false,antialias:true});if(!gl){ctx2d=canvas.getContext('2d',{alpha:false});if(!ctx2d)throw Error('描画機能が利用できません');softwareWorld=buildStatic();return;}prog=gl.createProgram();gl.attachShader(prog,makeShader(gl.VERTEX_SHADER,vShader));try{gl.attachShader(prog,makeShader(gl.FRAGMENT_SHADER,fShader));}catch(error){console.warn('Enhanced island shader unavailable; using classic graphics',error);enhancedShaderAvailable=false;gl.attachShader(prog,makeShader(gl.FRAGMENT_SHADER,classicFragmentShader));}gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error('WebGL setup failed: '+gl.getProgramInfoLog(prog));gl.useProgram(prog);positionLoc=gl.getAttribLocation(prog,'aPos');normalLoc=gl.getAttribLocation(prog,'aNormal');colorLoc=gl.getAttribLocation(prog,'aColor');uView=gl.getUniformLocation(prog,'uView');uProj=gl.getUniformLocation(prog,'uProjection');uFog=gl.getUniformLocation(prog,'uFog');uLight=gl.getUniformLocation(prog,'uBrightness');uFestivalTint=gl.getUniformLocation(prog,'uFestivalTint');uFestivalGlow=gl.getUniformLocation(prog,'uFestivalGlow');uOpacity=gl.getUniformLocation(prog,'uOpacity');uBattleLook=gl.getUniformLocation(prog,'uBattleLook');uDetail=gl.getUniformLocation(prog,'uDetail');uSurface=gl.getUniformLocation(prog,'uSurface');uSceneTime=gl.getUniformLocation(prog,'uSceneTime');uEye=gl.getUniformLocation(prog,'uEye');uSkyTint=gl.getUniformLocation(prog,'uSkyTint');uActors=gl.getUniformLocation(prog,'uActors');worldBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();rocketBuffer=gl.createBuffer();gl.uniform1f(uOpacity,1);const world=buildStatic();gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);gl.bufferData(gl.ARRAY_BUFFER,world,gl.STATIC_DRAW);worldVerts=world.length/9;gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(.70,.87,.90,1);if(FESTIVAL){try{festivalRenderer=FESTIVAL.createRenderer(gl);worldFestivalRenderer=FESTIVAL.createWorldRenderer(gl)}catch(error){console.warn('Night festival graphics unavailable:',error);festivalRenderer=null}}if(SKY){try{skyRenderer=SKY.createRenderer(gl)}catch(error){console.warn('Sky gradient unavailable:',error);skyRenderer=null}}}
 function rebuildWorld(){if(!worldBuffer&&!ctx2d)return;const mesh=buildStatic();if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);worldVerts=mesh.length/9}else softwareWorld=mesh;}
 function perspective(fov,aspect,near,far){const t=1/Math.tan(fov/2),o=1/(near-far);return new Float32Array([t/aspect,0,0,0,0,t,0,0,0,0,(far+near)*o,-1,0,0,2*far*near*o,0])}
 function lookAt(eye,center,up){let z=[eye[0]-center[0],eye[1]-center[1],eye[2]-center[2]];let ll=Math.hypot(...z)||1;z=z.map(v=>v/ll);let x=[up[1]*z[2]-up[2]*z[1],up[2]*z[0]-up[0]*z[2],up[0]*z[1]-up[1]*z[0]];ll=Math.hypot(...x)||1;x=x.map(v=>v/ll);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])}
@@ -866,12 +921,29 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  const festivalLight=(!roomActive&&FESTIVAL)?FESTIVAL.burstLighting(festivalClock,fireworksIntensity):null;
  gl.uniform3fv(uFestivalTint,festivalLight?.color||[1,.8,.5]);
  gl.uniform1f(uFestivalGlow,festivalLight?.strength||0);
+ const enhanced=!roomActive&&!battleSession?.active&&useEnhancedGraphics();
+ gl.uniform1f(uDetail,enhanced?1:0);
+ gl.uniform1f(uSurface,0);
+ if(enhanced){
+  gl.uniform1f(uSceneTime,reducedMotion?0:(now*0.001)%(20*Math.PI));
+  gl.uniform3fv(uEye,eye);
+  gl.uniform3fv(uSkyTint,lighting.horizon);
+  gl.uniform4f(uActors,railRide.active||KART.active()?999:state.x,railRide.active||KART.active()?999:state.z,1.9,.9);
+ }
  bindGeometry(roomActive?indoor.buffer:worldBuffer);
- gl.drawArrays(gl.TRIANGLES,0,roomActive?indoor.count:worldVerts);
+ if(enhanced&&softwareSeaCount>0){
+  gl.uniform1f(uSurface,1);
+  gl.drawArrays(gl.TRIANGLES,0,softwareSeaCount);
+  gl.uniform1f(uSurface,2);
+  gl.drawArrays(gl.TRIANGLES,softwareSeaCount,softwareGroundCount-softwareSeaCount);
+  gl.uniform1f(uSurface,0);
+  gl.drawArrays(gl.TRIANGLES,softwareGroundCount,worldVerts-softwareGroundCount);
+ }else gl.drawArrays(gl.TRIANGLES,0,roomActive?indoor.count:worldVerts);
  const d=buildDynamic(now,false);
  gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);
  bindGeometry(dynamicBuffer);gl.drawArrays(gl.TRIANGLES,0,d.length/9);
- if(!battleSession?.active)drawCityNightLights(now,indoorShade);
+ gl.uniform1f(uDetail,0); // Emissive city lights retain their original color.
+  if(!battleSession?.active)drawCityNightLights(now,indoorShade);
  // Separate transparent rocket pass; smoke, village and launch tower stay opaque.
  const shipOpacity=battleSession?.active?0:SPACE.phase(now).opacity;
  if(shipOpacity>0){
