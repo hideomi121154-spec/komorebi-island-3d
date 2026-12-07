@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>こもれび BOAT GRAND PRIX</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#12384c;color:white;font:15px system-ui,sans-serif}canvas{display:block;width:100%;height:100%}#hud{position:absolute;inset:env(safe-area-inset-top,0px) 0 auto;padding:12px;display:flex;justify-content:space-between;align-items:start;gap:6px;pointer-events:none}.panel{background:#102b3ddd;border:1px solid #ffffff35;border-radius:12px;padding:10px 13px;backdrop-filter:blur(8px)}small{font-size:11px;color:#b8d8e8}#status{font-size:20px;font-weight:800}#order{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.num{width:23px;height:24px;border-radius:4px;display:grid;place-items:center;font-weight:800;border:1px solid #ffffff50}#controls{position:absolute;bottom:0;left:0;right:0;display:flex;gap:7px;flex-wrap:wrap;justify-content:center;padding:10px 9px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,#071a29c9)}button,a{border:1px solid #ffffff45;border-radius:9px;background:#183c51;color:white;padding:11px 12px;text-decoration:none;font-weight:700;font-size:13px;cursor:pointer;touch-action:manipulation}button.primary{background:#17836e}button:disabled{opacity:.55}#focus{color:white;background:#183c51;border:1px solid #ffffff45;border-radius:9px;padding:7px}#notice{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;max-width:90%;padding:17px 21px;pointer-events:none}#notice:empty{display:none}#notice strong{font-size:25px}#notice p{margin:8px 0 0;font-size:13px}#err{position:absolute;inset:30% 10% auto;text-align:center;background:#102b3d;padding:20px;border-radius:12px}#err[hidden]{display:none}@media(max-width:500px){#hud{padding:8px}.panel{padding:8px}#status{font-size:17px}button,a{padding:10px 9px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script></head>
+<body><canvas id="view"></canvas><div id="hud"><div class="panel"><small>KOMOREBI BOAT GP / PROTOTYPE 01</small><div id="status">準備中</div><small id="time">0.0 s</small><div id="order"></div></div><div class="panel"><small>注目艇</small><br><select id="focus" style="pointer-events:auto"><option value="0">1号艇</option><option value="1">2号艇</option><option value="2">3号艇</option><option value="3">4号艇</option><option value="4">5号艇</option><option value="5">6号艇</option></select><div id="speed">0 km/h</div></div></div>
+<div id="notice" class="panel"><strong>こもれび BOAT GP</strong><p>6艇の自動レース・3周<br>スタートを押して観戦</p></div><div id="controls"><button class="primary" id="start" disabled>レース開始</button><button id="camera">追走視点</button><button id="over">全体視点</button><button id="driver">選手目線</button><a href="./index.html">島に戻る</a></div><div id="err" hidden>3Dの読み込みに失敗しました。通信環境やWebGLの設定を確認してください。<p><a href="./index.html">島に戻る</a></p></div>
+<script type="module">
+(async()=>{try{
+const THREE=await import('three');
+const $=id=>document.getElementById(id), canvas=$('view');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#a6d5e6');scene.fog=new THREE.Fog('#a6d5e6',145,340);
+const camera=new THREE.PerspectiveCamera(62,1,.1,420);
+scene.add(new THREE.HemisphereLight('#eaf8ff','#627d83',2.1));
+const sun=new THREE.DirectionalLight('#fff2cf',2.6);sun.position.set(-45,75,32);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-75,right:75,top:55,bottom:-55,near:1,far:180});sun.shadow.bias=-.0005;scene.add(sun,sun.target);
+const mat=(c,r=.65,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const mesh=(g,geo,m,x=0,y=0,z=0,shadow=false)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;g.add(o);return o};
+const box=(g,w,h,d,m,x,y,z,sh=false)=>mesh(g,new THREE.BoxGeometry(w,h,d),m,x,y,z,sh);
+const ball=(g,r,m,x,y,z)=>mesh(g,new THREE.SphereGeometry(r,12,10),m,x,y,z,true);
+const H=46,R=10,straight=2*H,arc=Math.PI*R,L=2*straight+2*arc;
+const mod=(a,b)=>((a%b)+b)%b;
+function sample(p,offset=0){let u=mod(p+H,L),r=R+offset,x,z;if(u<straight){x=-H+u;z=r;}else if((u-=straight)<arc){const a=Math.PI/2-u/R;x=H+Math.cos(a)*r;z=Math.sin(a)*r;}else if((u-=arc)<straight){x=H-u;z=-r;}else{u-=straight;const a=-Math.PI/2-u/R;x=-H+Math.cos(a)*r;z=Math.sin(a)*r;}return new THREE.Vector3(x,0,z)}
+function tangent(p,o){return sample(p+.15,o).sub(sample(p-.15,o)).normalize()}
+function turn(p){const u=mod(p+H,L);return (u>=straight&&u<straight+arc)||u>=2*straight+arc}
+const waterMat=mat('#258caa',.28,.15),waterGeo=new THREE.PlaneGeometry(220,135,64,40);
+const water=mesh(scene,waterGeo,waterMat,0,-.08,0);water.rotation.x=-Math.PI/2;
+const sand=mat('#e4d4b6'),concrete=mat('#b9c7ca'),dark=mat('#244653'),roof=mat('#dbe6e3'),white=mat('#f4f5ef'),red=mat('#e34d4c');
+box(scene,165,2,12,concrete,0,-.5,-37,true);box(scene,165,2,8,concrete,0,-.5,39,true);
+box(scene,10,2,78,concrete,-83,-.5,0);box(scene,10,2,78,concrete,83,-.5,0);
+for(let j=0;j<5;j++){box(scene,112,1.2,2.3,j%2?white:concrete,0,.6+j*1.05,-33-j*1.5,true)}
+box(scene,116,.65,12,roof,0,7,-39,true);
+for(let x=-55;x<=55;x+=11)box(scene,.65,7,.65,dark,x,3.5,-43,true);
+const sign=()=>{const c=document.createElement('canvas');c.width=1024;c.height=192;const k=c.getContext('2d');k.fillStyle='#132f41';k.fillRect(0,0,1024,192);k.fillStyle='#fff';k.font='bold 76px sans-serif';k.textAlign='center';k.fillText('KOMOREBI BOAT GP',512,114);k.fillStyle='#53d9d0';k.font='28px sans-serif';k.fillText('ISLAND RACING ARENA',512,158);return new THREE.CanvasTexture(c)};
+box(scene,24,4,1,dark,0,8.8,-40,true);const board=mesh(scene,new THREE.PlaneGeometry(23,3.8),new THREE.MeshBasicMaterial({map:sign()}),0,8.8,-39.48);
+for(let i=0;i<6;i++){const x=-40+i*4;box(scene,3.5,.7,5,concrete,x,.25,31,true);box(scene,3.4,.3,5.4,roof,x,3.1,31,true);box(scene,.22,2.8,.22,dark,x-1.5,1.6,33);box(scene,.22,2.8,.22,dark,x+1.5,1.6,33)}
+for(const x of [-H,H]){mesh(scene,new THREE.CylinderGeometry(.75,1.15,.38,24),white,x,.17,0,true);mesh(scene,new THREE.CylinderGeometry(.09,.62,1.35,24),red,x,.91,0,true);mesh(scene,new THREE.CylinderGeometry(.35,.53,.3,24),white,x,.62,0,true)}
+for(let j=0;j<10;j++)box(scene,.25,.02,.85,j%2?dark:white,0,.025,8.5+j*.93);
+const color=['#fafafa','#202734','#eb4148','#317ef0','#ffcd35','#28b96c'],bodyM=color.map(c=>mat(c,.34,.13)),black=mat('#20252b'),steel=mat('#95a6b2',.28,.6),visor=mat('#0e283c',.16,.3);
+function numberTexture(n){const c=document.createElement('canvas');c.width=c.height=128;const k=c.getContext('2d');k.fillStyle='#fff';k.fillRect(0,0,128,128);k.fillStyle='#152b38';k.font='bold 94px sans-serif';k.textAlign='center';k.textBaseline='middle';k.fillText(n,64,68);return new THREE.CanvasTexture(c)}
+function makeBoat(i){const g=new THREE.Group();scene.add(g);const s=new THREE.Shape();s.moveTo(-.63,1.08);s.lineTo(.63,1.08);s.lineTo(.78,-.45);s.quadraticCurveTo(.66,-1.35,0,-1.85);s.quadraticCurveTo(-.66,-1.35,-.78,-.45);s.closePath();const geo=new THREE.ExtrudeGeometry(s,{depth:.20,bevelEnabled:true,bevelSize:.075,bevelThickness:.065,bevelSegments:2,steps:1});geo.rotateX(-Math.PI/2);mesh(g,geo,white,0,.13,0,true);mesh(g,geo,bodyM[i],0,.27,0,true).scale.set(.90,.72,.93);
+box(g,1.1,.12,1.2,dark,0,.42,-.3,true);box(g,.45,.52,.42,black,0,.47,-1.19,true);box(g,.32,.19,.20,steel,0,.18,-1.42);
+const driver=new THREE.Group();driver.position.set(0,.42,-.18);g.add(driver);const torso=ball(driver,.32,bodyM[i],0,.35,0);torso.scale.set(.92,1.2,.85);ball(driver,.235,white,0,.78,.13);const v=ball(driver,.19,visor,0,.77,.25);v.scale.set(1,.59,.55);for(const x of [-.20,.20]){const a=box(driver,.13,.13,.43,bodyM[i],x,.38,.31,true);a.rotation.x=-.25;ball(driver,.085,black,x,.39,.53)}
+const num=mesh(g,new THREE.PlaneGeometry(.40,.40),new THREE.MeshBasicMaterial({map:numberTexture(i+1)}),0,.455,.95);num.rotation.x=-Math.PI/2;return {g,driver}}
+const trailN=30;
+function makeWake(){const geo=new THREE.BufferGeometry();const pos=new Float32Array((trailN-1)*6*3);geo.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));const m=new THREE.MeshBasicMaterial({color:'#d5f8ff',transparent:true,opacity:.40,depthWrite:false,side:THREE.DoubleSide});const o=new THREE.Mesh(geo,m);o.frustumCulled=false;scene.add(o);return {o,geo,pos,points:[],carry:0}}
+const racers=color.map((c,i)=>({...makeBoat(i),wake:makeWake(),i,p:0,lane:.4+i*1.20,speed:0,finish:null,x:0,z:0,yaw:0}));
+let phase='idle',elapsed=0,raceClock=0,cameraMode='over',last=0,focus=0;
+function clearWake(b){b.wake.points=[];b.wake.carry=0;b.wake.geo.setDrawRange(0,0)}
+function pose(b,pos,dir,dt,lean=0){b.x=pos.x;b.z=pos.z;b.yaw=Math.atan2(dir.x,dir.z);b.g.position.set(b.x,.04+Math.sin(elapsed*7+b.i)*.028,b.z);b.g.rotation.y=b.yaw;b.g.rotation.z=lean;b.driver.rotation.z=lean*.35;updateWake(b,dt)}
+function updateWake(b,dt){const w=b.wake;w.carry+=dt;if(b.speed>1&&w.carry>.055){w.carry=0;w.points.unshift({x:b.x-Math.sin(b.yaw)*1.25,z:b.z-Math.cos(b.yaw)*1.25,yaw:b.yaw});if(w.points.length>trailN)w.points.pop()}let ix=0;const vertex=(p,side,age)=>{const width=.32+age*.045;w.pos[ix++]=p.x+Math.cos(p.yaw)*side*width;w.pos[ix++]=.035;w.pos[ix++]=p.z-Math.sin(p.yaw)*side*width};for(let j=0;j<w.points.length-1;j++){const a=w.points[j],c=w.points[j+1];vertex(a,-1,j);vertex(a,1,j);vertex(c,1,j+1);vertex(a,-1,j);vertex(c,1,j+1);vertex(c,-1,j+1)}w.geo.attributes.position.needsUpdate=true;w.geo.setDrawRange(0,ix/3)}
+function pit(b){return new THREE.Vector3(-40+b.i*4,0,28)}
+function approachP(b){return -48-b.i*.8}
+function start(){elapsed=0;raceClock=0;phase='pit';for(const b of racers){b.p=approachP(b);b.speed=0;b.finish=null;clearWake(b);pose(b,pit(b),new THREE.Vector3(-1,0,0),0)}$('notice').innerHTML='';$('start').textContent='リスタート'}
+function ease(t){return t*t*(3-2*t)}
+function pitPath(b,t){const a=pit(b),d=sample(approachP(b),b.lane),c1=new THREE.Vector3(-70-b.i,0,32),c2=new THREE.Vector3(d.x-8,0,d.z-5),u=1-t;return a.multiplyScalar(u*u*u).addScaledVector(c1,3*u*u*t).addScaledVector(c2,3*u*t*t).addScaledVector(d,t*t*t)}
+function update(dt){if(phase==='idle'||phase==='finished')return;elapsed+=dt;
+if(phase==='pit'){const t=Math.min(elapsed/4,1);for(const b of racers){const p=pitPath(b,t),d=pitPath(b,Math.min(1,t+.002)).sub(p);if(d.lengthSq()<.000001)d.copy(tangent(b.p,b.lane));b.speed=t<1?13:0;pose(b,p,d.normalize(),dt)}if(t>=1){phase='approach';elapsed=0}}
+else if(phase==='approach'){const t=Math.min(elapsed/4,1);for(const b of racers){const p=approachP(b)*(1-ease(t))-(b.i*.10);b.p=p;b.speed=12+8*t;pose(b,sample(p,b.lane),tangent(p,b.lane),dt,turn(p)?-.12:0)}if(t>=1){phase='race';elapsed=0;raceClock=0}}
+else if(phase==='race'){raceClock+=dt;for(const b of racers){if(b.finish!==null)continue;const curve=turn(b.p+3);const target=(curve?13.5:23.5)+Math.sin(b.i*2.7+raceClock*.29)*.85+(5-b.i)*.12;b.speed+=(target-b.speed)*Math.min(dt*3,1);const old=b.p;b.p=Math.min(3*L,b.p+b.speed*dt);if(b.p>=3*L)b.finish=raceClock-dt+dt*(3*L-old)/Math.max(.0001,b.speed*dt);pose(b,sample(b.p,b.lane),tangent(b.p,b.lane),dt,turn(b.p)?-.17:0)}if(racers.every(b=>b.finish!==null)){phase='finished';const list=ranking();$('notice').innerHTML='<strong>FINISH</strong><p>'+list.map((b,i)=>(i+1)+'着 '+(b.i+1)+'号艇').join('　')+'</p>'}}}
+function ranking(){return [...racers].sort((a,b)=>(a.finish!==null&&b.finish!==null)?a.finish-b.finish:a.finish!==null?-1:b.finish!==null?1:b.p-a.p)}
+function hud(){const lead=ranking()[0];$('status').textContent=phase==='idle'?'待機中':phase==='pit'?'ピットアウト':phase==='approach'?'助走スタート':phase==='finished'?'レース終了':'LAP '+Math.min(3,Math.floor(Math.max(0,lead.p)/L)+1)+' / 3';$('time').textContent=raceClock.toFixed(1)+' s';$('speed').textContent=Math.round(racers[focus].speed*3.6)+' km/h (演出値)';$('order').innerHTML=ranking().map(b=>'<span class="num" style="background:'+color[b.i]+';color:'+([0,4].includes(b.i)?'#172a35':'white')+'">'+(b.i+1)+'</span>').join('')}
+const target=new THREE.Vector3(),look=new THREE.Vector3();
+function updateCamera(dt){const b=racers[focus],sx=Math.sin(b.yaw),cz=Math.cos(b.yaw);if(cameraMode==='over'){const a=canvas.clientWidth/Math.max(1,canvas.clientHeight);target.set(0,Math.max(83,110/Math.max(.55,a)),.1);look.set(0,0,0);camera.up.set(0,0,-1)}else if(cameraMode==='driver'){target.set(b.x+sx*.55,1.48,b.z+cz*.55);look.set(b.x+sx*22,.6,b.z+cz*22);camera.up.set(0,1,0)}else{target.set(b.x-sx*8,4.2,b.z-cz*8);look.set(b.x+sx*9,.5,b.z+cz*9);camera.up.set(0,1,0)}camera.position.lerp(target,Math.min(1,dt*(cameraMode==='driver'?14:6)));camera.lookAt(look);camera.fov=cameraMode==='driver'?76:62;camera.updateProjectionMatrix()}
+function resize(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}window.addEventListener('resize',resize);resize();
+for(const b of racers)pose(b,pit(b),new THREE.Vector3(-1,0,0),0);
+camera.position.set(0,155,.1);
+$('start').disabled=false;$('start').onclick=start;$('focus').onchange=e=>focus=+e.target.value;$('camera').onclick=()=>cameraMode='follow';$('over').onclick=()=>cameraMode='over';$('driver').onclick=()=>cameraMode='driver';
+let frame=0;function loop(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;update(dt);if(frame++%6===0){const a=waterGeo.attributes.position;for(let j=0;j<a.count;j++)a.setZ(j,Math.sin(a.getX(j)*.17+now*.0016)*.035+Math.cos(a.getY(j)*.22-now*.001)*.025);a.needsUpdate=true;waterGeo.computeVertexNormals();hud()}updateCamera(dt);renderer.render(scene,camera);requestAnimationFrame(loop)}requestAnimationFrame(loop);
+}catch(e){console.error(e);document.getElementById('err').hidden=false;}})();
+</script></body></html>
