@@ -64,6 +64,7 @@ function house(b,x,z,width,height,depth,roof,wall){
  // Front door sized to the avatar, with stacked 1.5–1.8-unit stories.
  b.box(x,1.06,z+depth/2+.075,.88,1.88,.13,'#a1876b');
  const levels=Math.max(1,Math.floor((height-.7)/1.73));
+ b.facadeDetails?.(x,z,width,depth,levels,1.25,1.73,.85);
  for(let i=0;i<levels;i++){
   const y=1.25+i*1.73;
   for(const dx of[-width*.31,width*.31]){
@@ -126,6 +127,7 @@ function cityTower(b){
  for(const dx of[-2.83,2.83])b.box(x+dx,7.88,z+2.46,.12,14.90,.15,'#e8e2d7');
  b.box(x,1.15,z+2.52,2.08,2.2,.14,'#cee2df');
  b.box(x,.14,z+3.12,5.2,.16,1.76,'#d8c8ab');
+ b.facadeDetails?.(x,z,5.8,4.76,10,2.46,1.29,.93);
 }
 function cityHomes(b){
  const x=42.3,z=-10.8;
@@ -142,6 +144,7 @@ function cityHomes(b){
   }
  }
  b.box(x,.14,z+3.32,6.2,.15,1.5,'#e9d5b5');
+ b.facadeDetails?.(x,z,6.24,4.64,6,1.32,1.74,.89);
 }
 function civicCenter(b){
  const x=58.5,z=-15.5;
@@ -152,6 +155,7 @@ function civicCenter(b){
  }
  b.box(x,1.16,z+2.61,1.72,2.2,.16,'#bccdc9');
  b.box(x,.13,z+3.30,7.2,.17,1.56,'#e1d3b9');
+ b.facadeDetails?.(x,z,6.78,4.96,3,1.31,2.1,1.20);
 }
 function cityPark(b){
  b.ellipseDisc(43.5,.08,7.5,4.15,3.47,'#d9ddb8',28);

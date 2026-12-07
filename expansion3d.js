@@ -76,6 +76,7 @@ function objects(b){
  }
  b.cylinder(x+1.06,3.05,z-.72,.19,.96,8,'#c6a790');
  b.box(x,.08,z+2.15,1.35,.15,.8,'#dcbf97');
+ b.facadeDetails?.(x,z,3.55,3.2,1,1.2,1.7,.66);
  // Farm-style fence bordering the new cottage.
  for(let k=0;k<6;k++){
    b.box(6.7+k*.92,.29,-12.05,.11,.55,.12,'#f1e8c9');

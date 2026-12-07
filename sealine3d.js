@@ -105,6 +105,7 @@ function buildMall(b){
  for(const side of[-1,1]){b.box(x+side*2.40,2.27,z+2.48,.78,.36,.10,'#f0bd7e');}
  // Tall illuminated sign fixed to facade.
  b.box(x,4.10,z+2.60,2.2,.48,.12,'#edcc8b');
+ b.facadeDetails?.(x,z,5.9,4.6,2,1.25,1.85,1.12);
 }
 function buildCafe(b){
  const x=59,z=-.8;
@@ -112,6 +113,7 @@ function buildCafe(b){
  b.roof(x,2.17,z,3.5,2.9,.78,'#c99f70');
  b.box(x,1.02,z+1.41,1.95,1.25,.10,'#9bbfc5');
  b.box(x,1.61,z+1.50,2.4,.35,.10,'#e5a782');
+ b.facadeDetails?.(x,z,3.3,2.7,1,1.15,1.7,.68);
  for(const q of[-1.2,1.2]){
   b.cylinder(x+q,.4,z+2.35,.08,.8,5,'#a17f5e');
   b.ellipseDisc(x+q,.8,z+2.35,.49,.40,'#fff1d2',12);
@@ -123,6 +125,7 @@ function buildHotel(b){
  b.box(x,4.68,z,3.55,9.26,3.45,'#f5e5d4');
  b.box(x,9.42,z,3.88,.25,3.80,'#eff2e8');
  for(let i=0;i<4;i++)windowRow(b,x,z+1.80,1.38+i*1.89,3.15,3);
+ b.facadeDetails?.(x,z,3.55,3.45,4,1.38,1.89,.68);
  b.box(x,1.02,z+1.88,.85,1.5,.08,'#c0aaa0');
  for(const xx of[x-1.48,x+1.48])b.box(xx,9.65,z,.30,.37,2.4,'#85b87d');
 }
@@ -135,6 +138,7 @@ function buildOffice(b){
   for(const xx of[x-.85,x,x+.85])b.box(xx,1.35+i*1.85,z+1.73,.07,1.39,.11,'#e9f1e9');
  }
  b.box(x,12.33,z,3.73,.24,3.54,'#f8f5e8');
+ b.facadeDetails?.(x,z,3.4,3.2,6,1.35,1.85,1.25);
 }
 function buildMarket(b){
  for(let i=0;i<4;i++){

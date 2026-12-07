@@ -206,8 +206,23 @@ const colorCache=new Map();
 function color(hex){if(!colorCache.has(hex)){let n=parseInt(hex.replace('#',''),16);colorCache.set(hex,[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]);}return colorCache.get(hex)}
 function mulTint(c,f){return c.map(x=>clamp(x*f,0,1))}
 function addVec(a,b){return[a[0]+b[0],a[1]+b[1],a[2]+b[2]]}
+// Cache the unit sphere lattice; moving residents no longer repeat trigonometry per vertex.
+const sphereGridCache=new Map();
+function sphereGrid(lat,lon){
+ const key=lat+':'+lon;
+ if(!sphereGridCache.has(key)){
+  const rows=[];
+  for(let j=0;j<=lat;j++){
+   const phi=-Math.PI/2+j*Math.PI/lat,cp=Math.cos(phi),sp=Math.sin(phi),row=[];
+   for(let i=0;i<=lon;i++){const a=i*2*Math.PI/lon;row.push([cp*Math.cos(a),sp,cp*Math.sin(a)]);}
+   rows.push(row);
+  }
+  sphereGridCache.set(key,rows);
+ }
+ return sphereGridCache.get(key);
+}
 class MeshBuilder{
- constructor(smoothLighting=false){this.vertices=[];this.transform=null;this.smoothLighting=smoothLighting}
+ constructor(smoothLighting=false){this.vertices=[];this.transform=null;this.smoothLighting=smoothLighting;this.architectureDetail=false;this.detailFocus=null;this.characterDetail=false}
  setTransform(x=0,y=0,z=0,yaw=0){this.transform={x,y,z,c:Math.cos(yaw),s:Math.sin(yaw)}}
  clearTransform(){this.transform=null}
  point(p){const t=this.transform;if(!t)return p;return[p[0]*t.c+p[2]*t.s+t.x,p[1]+t.y,-p[0]*t.s+p[2]*t.c+t.z]}
@@ -218,11 +233,11 @@ class MeshBuilder{
  // Smooth ellipsoid normals are analytic and point outward, including rotated models.
  smoothSphere(x,y,z,rx,ry,rz,col,lat=6,lon=9,yaw=0){
   const rgb=typeof col==='string'?color(col):col,cs=Math.cos(yaw),sn=Math.sin(yaw),tr=this.transform;
-  const rows=[];
+  const rows=[],grid=sphereGrid(lat,lon);
   for(let j=0;j<=lat;j++){
-   const phi=-Math.PI/2+j*Math.PI/lat,cp=Math.cos(phi),sp=Math.sin(phi),row=[];
+   const row=[];
    for(let i=0;i<=lon;i++){
-    const a=i*2*Math.PI/lon,ux=cp*Math.cos(a),uy=sp,uz=cp*Math.sin(a);
+    const [ux,uy,uz]=grid[j][i];
     const px=ux*rx,pz=uz*rz,nx=ux/rx,ny=uy/ry,nz=uz/rz;
     let n=[nx*cs+nz*sn,ny,-nx*sn+nz*cs];
     if(tr)n=[n[0]*tr.c+n[2]*tr.s,n[1],-n[0]*tr.s+n[2]*tr.c];
@@ -236,9 +251,51 @@ class MeshBuilder{
    if(j<lat-1)this.vertices.push(...a,...d,...e);
   }
  }
- sphere(x,y,z,rx,ry,rz,col,lat=6,lon=9){if(this.smoothLighting)return this.smoothSphere(x,y,z,rx,ry,rz,col,lat,lon);const c=typeof col==='string'?color(col):col;for(let j=0;j<lat;j++){const phi0=-Math.PI/2+j*Math.PI/lat,phi1=-Math.PI/2+(j+1)*Math.PI/lat;for(let i=0;i<lon;i++){const a=i*2*Math.PI/lon,b=(i+1)*2*Math.PI/lon;const p=(phi,theta)=>[x+Math.cos(phi)*Math.cos(theta)*rx,y+Math.sin(phi)*ry,z+Math.cos(phi)*Math.sin(theta)*rz];const pp=p(phi0,a),qq=p(phi0,b),rr=p(phi1,b),ss=p(phi1,a);const tone=0.93+0.085*Math.sin(i*5+j*7);const cc=mulTint(c,tone);this.tri(pp,qq,rr,cc);this.tri(pp,rr,ss,cc)}}}
+ sphere(x,y,z,rx,ry,rz,col,lat=6,lon=9){if(this.smoothLighting){
+  const t=this.transform,f=this.detailFocus;
+  if(this.characterDetail&&t&&f&&Math.max(rx,ry,rz)>=.28&&Math.hypot(t.x-f.x,t.z-f.z)<8){lat=Math.max(lat,12);lon=Math.max(lon,18);}
+  return this.smoothSphere(x,y,z,rx,ry,rz,col,lat,lon);
+ }const c=typeof col==='string'?color(col):col;for(let j=0;j<lat;j++){const phi0=-Math.PI/2+j*Math.PI/lat,phi1=-Math.PI/2+(j+1)*Math.PI/lat;for(let i=0;i<lon;i++){const a=i*2*Math.PI/lon,b=(i+1)*2*Math.PI/lon;const p=(phi,theta)=>[x+Math.cos(phi)*Math.cos(theta)*rx,y+Math.sin(phi)*ry,z+Math.cos(phi)*Math.sin(theta)*rz];const pp=p(phi0,a),qq=p(phi0,b),rr=p(phi1,b),ss=p(phi1,a);const tone=0.93+0.085*Math.sin(i*5+j*7);const cc=mulTint(c,tone);this.tri(pp,qq,rr,cc);this.tri(pp,rr,ss,cc)}}}
  ellipseDisc(x,y,z,rx,rz,c,seg=36){for(let i=0;i<seg;i++){const a=i*2*Math.PI/seg,b=(i+1)*2*Math.PI/seg;this.tri([x,y,z],[x+rx*Math.cos(b),y,z+rz*Math.sin(b)],[x+rx*Math.cos(a),y,z+rz*Math.sin(a)],c)}}
- roof(x,y,z,w,d,h,col){const e=.12,xl=x-w/2-e,xr=x+w/2+e,zf=z+d/2+e,zb=z-d/2-e,yt=y+h;const shade=mulTint(color(col),.87);this.quad([xl,y,zf],[xl,y,zb],[x,yt,zb],[x,yt,zf],col);this.quad([x,yt,zf],[x,yt,zb],[xr,y,zb],[xr,y,zf],shade);this.tri([xl,y,zf],[x,yt,zf],[xr,y,zf],col);this.tri([xr,y,zb],[x,yt,zb],[xl,y,zb],shade)}
+ roof(x,y,z,w,d,h,col){const e=.12,xl=x-w/2-e,xr=x+w/2+e,zf=z+d/2+e,zb=z-d/2-e,yt=y+h;const shade=mulTint(color(col),.87);this.quad([xl,y,zf],[xl,y,zb],[x,yt,zb],[x,yt,zf],col);this.quad([x,yt,zf],[x,yt,zb],[xr,y,zb],[xr,y,zf],shade);this.tri([xl,y,zf],[x,yt,zf],[xr,y,zf],col);this.tri([xr,y,zb],[x,yt,zb],[xl,y,zb],shade)
+  if(this.architectureDetail){
+   const tone=mulTint(color(col),.79),highlight=mulTint(color(col),1.08);
+   // Raised ridge cap and eaves, plus broad tile courses offset from the roof plane.
+   this.box(x,yt+.045,z,.15,.11,d+.24,highlight);
+   this.box(xl,y-.045,z,.11,.15,d+.24,tone);this.box(xr,y-.045,z,.11,.15,d+.24,tone);
+   const half=w/2+e;
+   for(const side of [-1,1])for(let k=1;k<=5;k++){
+    const t=k/6,s=t+.018,xa=x+side*half*t,xb=x+side*half*s;
+    const ya=yt-h*t+.025,yb=yt-h*s+.025;
+    this.quad([xa,ya,zb],[xa,ya,zf],[xb,yb,zf],[xb,yb,zb],tone);
+   }
+   // Narrow colored fascia on the two gable faces.
+   for(const side of [-1,1]){
+    const face=z+side*(d/2+e+.018);
+    this.box(x,y+.042,face,w+.24,.084,.072,tone);
+   }
+  }
+ }
+ facadeDetails(x,z,w,d,levels,firstY,spacing,windowHeight=.65){
+  if(!this.architectureDetail)return;
+  const columns=Math.max(1,Math.min(3,Math.floor(d/1.55))),frame='#f2eddf',glass='#8ebac5',tint='#b6d8dc';
+  for(let f=0;f<levels;f++){
+   const yy=firstY+f*spacing;
+   for(const side of [-1,1])for(let j=0;j<columns;j++){
+    const zz=z+(j-(columns-1)/2)*(d-.65)/columns,xx=x+side*(w/2+.028);
+    this.box(xx,yy,zz,.07,windowHeight+.13,.73,frame);
+    this.box(xx+side*.052,yy,zz,.055,windowHeight,.55,glass);
+    this.box(xx+side*.083,yy+.018,zz,.035,.045,.56,frame);
+    this.box(xx+side*.087,yy+.13,zz-.13,.035,windowHeight*.44,.085,tint);
+   }
+   for(const off of [-w*.22,w*.22]){
+    const zz=z-d/2-.04,xx=x+off;
+    this.box(xx,yy,zz,.77,windowHeight+.13,.075,frame);
+    this.box(xx,yy,zz-.058,.56,windowHeight,.055,glass);
+    this.box(xx,yy,zz-.085,.043,windowHeight,.025,frame);
+   }
+  }
+ }
  leaf(x,y,z,scale,c){this.tri([x-scale,y,z],[x,y+scale*.75,z],[x+scale,y,z],c);this.tri([x,y+scale*.75,z],[x,y,z-scale*.42],[x+scale,y,z],c)}
  toFloat(){return new Float32Array(this.vertices)}
 }
@@ -351,11 +408,22 @@ function findNearby(){if(!indoor.room){const station=SEA.nearestStation(state.x,
  }let selected=null,best=1.2;for(const o of indoor.room?roomTargets[indoor.room]:things){if(!hasResource(o))continue;const d=dist(state.x,state.z,o.x,o.z)/o.r;if(d<best){best=d;selected=o}}return selected}
 function buildHouse(b,x,z,shop=false){const walls=shop?'#ffdcaa':'#fce5b9',roof=shop?'#72a5a2':'#e58c80';const w=shop?4.4:3.7,d=shop?3.45:3.4;b.box(x,.98,z,w,1.88,d,walls);b.roof(x,1.91,z,w,d,1.64,roof);b.box(x,.74,z+d/2+.035,1.0,1.49,.095,shop?'#6b958b':'#a37b57');b.box(x,.8,z+d/2+.1,.68,.89,.12,shop?'#d0e8de':'#bd9b73');b.sphere(x+.31,1.07,z+d/2+.22,.07,.07,.07,'#f8d183');for(const xoff of[-w*.33,w*.33]){b.box(x+xoff,1.20,z+d/2+.075,.7,.68,.12,'#fffef2');b.box(x+xoff,1.20,z+d/2+.15,.48,.47,.06,'#8dc8d0');b.box(x+xoff,1.20,z+d/2+.188,.08,.48,.05,'#fffdf2')}
  b.box(x,2.95,z,shop?2.0:1.1,.52,.23,shop?'#ffefca':'#f4e5c4');if(shop){b.box(x,3.03,z+d*.05,1.95,.39,.05,'#e79c68');b.box(x,.18,z+d/2+1.0,4.9,.14,1.5,'#e6c693')} else {b.cylinder(x+1.15,3.2,z-.8,.25,1.3,8,'#d7baa0');b.box(x+1.15,3.8,z-.8,.58,.16,.58,'#bd8984')}
+ if(b.architectureDetail){
+  b.facadeDetails(x,z,w,d,1,1.20,1.7,.63);
+  const trim=shop?'#eef3df':'#f9edd6';
+  for(const side of [-1,1]){
+   b.box(x+side*(w/2-.055),1.01,z+d/2+.047,.105,1.83,.07,trim);
+   b.box(x+side*w*.33,.865,z+d/2+.21,.85,.105,.24,'#c59c79');
+   b.box(x+side*w*.33,1.20,z+d/2+.22,.48,.055,.035,'#fffdf2');
+  }
+  b.box(x,.27,z+d/2+.04,w,.17,.09,'#c9b69c');
+  b.box(x,1.57,z+d/2+.14,1.18,.16,.24,trim);
+ }
  for(let i=0;i<3;i++){b.box(x,0.10+(i*.13),z+d/2+.35+i*.36,1.5,.15,.43,'#d2ae86')}
 }
 function buildBench(b,x,z){b.box(x,.58,z,1.9,.22,.65,'#ba8c67');b.box(x,.93,z-.31,1.9,.67,.19,'#ba8c67');for(const q of[-.75,.75]){b.box(x+q,.28,z,0.15,.55,.48,'#7e7661')}}
 let softwareGroundCount=0,softwareTerrainCount=0,softwareSandCount=0,softwareSeaCount=0;
-function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);if(battleSession?.active){softwareSeaCount=softwareSandCount=softwareTerrainCount=softwareGroundCount=0;BATTLE.drawBattleScene(b);return b.toFloat();}
+function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.architectureDetail=!battleSession?.active&&useEnhancedGraphics();if(battleSession?.active){softwareSeaCount=softwareSandCount=softwareTerrainCount=softwareGroundCount=0;BATTLE.drawBattleScene(b);return b.toFloat();}
  // Water plane, pale sandy shoreline, raised oval island.
  b.box(19,-.67,0,270,.20,240,'#79c5c8');softwareSeaCount=b.vertices.length/9;
  const land=(rx,rz,y,edgeBottom,topCol,sideCol,seed)=>{const seg=52,arr=[];const ox=EXPANSION.landCenter?.x||0,oz=EXPANSION.landCenter?.z||0;for(let k=0;k<seg;k++){const a=2*Math.PI*k/seg;const wobble=1+Math.sin(a*7+seed)*.017+Math.cos(a*11+seed)*.012;arr.push([ox+Math.cos(a)*rx*wobble,oz+Math.sin(a)*rz*wobble])}for(let k=0;k<seg;k++){const p=arr[k],q=arr[(k+1)%seg];b.tri([ox,y,oz],[q[0],y,q[1]],[p[0],y,p[1]],topCol);b.quad([p[0],y,p[1]],[q[0],y,q[1]],[ox+(q[0]-ox)*.98,edgeBottom,oz+(q[1]-oz)*.98],[ox+(p[0]-ox)*.98,edgeBottom,oz+(p[1]-oz)*.98],sideCol)}};
@@ -403,10 +471,10 @@ function buildAvatar(b,x,z,yaw,bob=0,npc=false){
  const tunic=npc?'#e77889':(['#168c70','#d76c48','#8064ba'][state.outfit||0]||'#168c70'),hair=npc?'#99542e':'#392821',face='#ffdbb8',ink='#352b31';
  // Smooth, outward-facing avatar normals; negative red encodes the avatar-only toon material.
  const ell=(x,y,z,rx,ry,rz,c)=>{
-  const rgb=color(c),lat=10,lon=16,t=b.transform;
-  const p=(j,i)=>{const f=-Math.PI/2+j*Math.PI/lat,a=i*2*Math.PI/lon;return [Math.cos(f)*Math.cos(a),Math.sin(f),Math.cos(f)*Math.sin(a)]};
-  const vertex=q=>{const pos=b.point([x+q[0]*rx,y+q[1]*ry,z+q[2]*rz]);let nx=q[0]/rx,ny=q[1]/ry,nz=q[2]/rz;const len=Math.hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;b.vertices.push(...pos,nx*t.c+nz*t.s,ny,-nx*t.s+nz*t.c,-1-rgb[0],rgb[1],rgb[2]);};
-  for(let j=0;j<lat;j++)for(let i=0;i<lon;i++){const a=p(j,i),d=p(j,i+1),e=p(j+1,i+1),f=p(j+1,i);vertex(a);vertex(d);vertex(e);vertex(a);vertex(e);vertex(f);}
+  const rgb=color(c),major=Math.max(rx,ry,rz),near=!!b.detailFocus&&Math.hypot(b.transform.x-b.detailFocus.x,b.transform.z-b.detailFocus.z)<8;
+  const lat=near&&major>=.3?14:major<.12?8:10,lon=near&&major>=.3?22:major<.12?12:16;
+  // The negative red marker keeps the original avatar-only toon material.
+  b.smoothSphere(x,y,z,rx,ry,rz,[-1-rgb[0],rgb[1],rgb[2]],lat,lon);
  };
  const lock=(a,c,d,e,col)=>{b.tri(a,c,d,col);b.tri(a,d,c,col);b.tri(a,d,e,col);b.tri(a,e,d,col)};
  for(const side of [-1,1]){
@@ -535,9 +603,12 @@ function buildFishingGeometry(b,now){
   }
 }
 
-function buildDynamic(now,includeRocket=true){const b=new MeshBuilder(!!battleSession?.active);if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}let bounce=(Math.sin(now*.011)*.045);if(!railRide.active&&!KART.active())buildAvatar(b,state.x,state.z,playerFacing,bounce,false);buildAvatar(b,1.9,.9,Math.sin(now*.00031)*.65,Math.sin(now*.002)*.02,true);
+function buildDynamic(now,includeRocket=true){const b=new MeshBuilder(!!battleSession?.active);if(!overviewMode&&useEnhancedGraphics())b.detailFocus={x:camFocus.x,z:camFocus.z};if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}let bounce=(Math.sin(now*.011)*.045);if(!railRide.active&&!KART.active())buildAvatar(b,state.x,state.z,playerFacing,bounce,false);buildAvatar(b,1.9,.9,Math.sin(now*.00031)*.65,Math.sin(now*.002)*.02,true);
+ // Rounded character surfaces only; keep buildings, rocks and props stylistically low-poly.
+ b.smoothLighting=visualDetail;b.characterDetail=useEnhancedGraphics();
  MOKO.draw(b,mokoPose,speech.actor==='moko'?Math.atan2(state.x-mokoPose.x,state.z-mokoPose.z):null,now);
  window.KomorebiIslandLife?.drawDynamic(b,now);
+ b.smoothLighting=false;b.characterDetail=false;
  drawAvailableSupplies(b);
  shells.forEach((s,i)=>{if(state.shells.includes(i))return;b.sphere(s.x,.08,s.z,.27,.17,.26,'#fff0d5',5,7);b.sphere(s.x+.12,.20,s.z,.09,.09,.09,'#fae0b3',4,5)});
  farmPlots.forEach((p,i)=>{const f=state.farm[i];if(!f)return;
