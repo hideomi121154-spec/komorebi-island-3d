@@ -4,8 +4,8 @@
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
  <meta name="theme-color" content="#0f5268">
- <meta name="description" content="こもれび群島グランプリ — 専用3Dエンジンで遊ぶオリジナルのカートレース。">
- <title>こもれび GRAND PRIX | 新3Dレース</title>
+ <meta name="description" content="フリーダム群島グランプリ — 専用3Dエンジンで遊ぶオリジナルのカートレース。">
+ <title>フリーダム GRAND PRIX | 新3Dレース</title>
  <link rel="stylesheet" href="kart-next.css?v=20261114-b1">
  <script type="importmap">
  {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
@@ -16,8 +16,8 @@
   <canvas id="raceCanvas" aria-label="専用エンジンによる3Dレースの映像"></canvas>
   <div id="splash" class="splash">
     <div class="splash-card">
-     <span class="super">KOMOREBI RACING SERIES</span>
-     <h1>こもれび <em>GRAND PRIX</em></h1>
+     <span class="super">FREEDOM ISLAND RACING SERIES</span>
+     <h1>フリーダム <em>GRAND PRIX</em></h1>
      <p>新しい3Dエンジン、光と影、海上サーキット。オリジナルのカートで走ろう！</p>
      <div id="loadMessage" role="status">レース会場を準備しています…</div>
      <button id="startRace" disabled>🏎️ 自分でレースに参加</button>
@@ -48,10 +48,10 @@
   </section>
   <div id="hud" hidden>
    <header class="race-hud">
-    <div class="title-group"><span class="eyebrow">KOMOREBI GRAND PRIX / PREVIEW 01</span><strong id="raceCall">🏁 READY?</strong></div>
+    <div class="title-group"><span class="eyebrow">FREEDOM GRAND PRIX / PREVIEW 01</span><strong id="raceCall">🏁 READY?</strong></div>
     <div class="status-group"><span id="position">8位 / 8台</span><span id="lap">1 / 3 LAP</span><span id="speed">0 km/h</span><span id="time">00:00</span></div>
    </header>
-   <aside class="race-actions"><button id="auto" type="button">🚗 オート加速 ON</button><button id="quality" type="button">画質：自動</button><a href="./index.html" aria-label="こもれび島へ戻る">🏝️ 島に戻る</a></aside>
+   <aside class="race-actions"><button id="auto" type="button">🚗 オート加速 ON</button><button id="quality" type="button">画質：自動</button><a href="./index.html" aria-label="フリーダムアイランドへ戻る">🏝️ 島に戻る</a></aside>
    <canvas id="trackMap" width="176" height="154" aria-label="レースコースのミニマップ"></canvas>
    <div id="spectatorBoard" class="spectator-board" hidden><strong>📺 AIレース中継</strong><div id="livePositions"></div><button id="spectatorCamera" type="button">📷 全体俯瞰に切替</button><p>レース中に予想券は変更できません</p></div>
    <div class="toast" id="message" role="status"></div>
@@ -73,6 +73,6 @@
  </main>
  <script src="expansion3d.js?v=20261112-v23" defer></script>
  <script src="kart3d.js?v=20261114-b1" defer></script>
- <script type="module" src="kart-next.js?v=20261126-graphics2"></script>
+ <script type="module" src="kart-next.js?v=20261207-freedom1"></script>
 </body>
 </html>
