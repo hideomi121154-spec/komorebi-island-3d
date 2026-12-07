@@ -97,7 +97,7 @@ function updateUI(info,now){
  else if(info.jumpTimer>0)$('raceCall').textContent='🪽 ジャンプ！';
  else if(info.player.boost>0)$('raceCall').textContent='⚡ ターボ加速！';
  else if(info.item)$('raceCall').textContent='🎁 アイテムを使おう！';
- else $('raceCall').textContent='🏁 KOMOREBI GRAND PRIX';
+ else $('raceCall').textContent='🏁 FREEDOM GRAND PRIX';
  if(state.messageUntil<now)$('message').classList.remove('visible');
 }
 function miniMap(info){
