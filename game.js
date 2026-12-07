@@ -1,4 +1,4 @@
-/* こもれび島 3D v0.1 — dependency-free WebGL1 life simulation.
+/* FREEDOM ISLAND v0.1 — dependency-free WebGL1 life simulation.
    Original procedural meshes, game logic and UI. No third-party assets. */
 (() => {
 'use strict';
@@ -162,7 +162,7 @@ function enterRoom(room,door=null){
   if(serial!==indoor.sequence)return;
   indoor.room=room;indoor.walkIn=null;state.x=0;state.z=2.88;state.angle=0;playerFacing=Math.PI;
   loadRoom(room);camFocus.x=0;camFocus.z=-.35;
-  $('roomName').textContent=room==='shop'?'🏪 こもれび商店':door?'🏡 森のコテージ':'🏡 わたしの家';
+  $('roomName').textContent=room==='shop'?'🏪 フリーダム商店':door?'🏡 森のコテージ':'🏡 わたしの家';
   $('roomHud').hidden=false;$('app').classList.add('indoors');
   nearest=findNearby();indoor.transition=false;paused=false;setContext();save();
   setTimeout(()=>{if(serial===indoor.sequence)$('sceneVeil').classList.remove('active')},75);
@@ -335,7 +335,7 @@ function updateMoko(now){
  }
 }
 
-const things=[{id:'home',x:-6,z:-2.4,r:2.05,icon:'🏡',name:'わたしの家の入口'}, {id:'shop',x:6,z:-2.4,r:2.05,icon:'🏪',name:'こもれび商店の入口'}, {id:'npc',x:1.9,z:.9,r:2.2,icon:'🐱',name:'住民のミミ'}, mokoThing, {id:'pond',x:-7,z:6,r:3.5,icon:'🎣',name:'おさかな池'}, ...farmPlots.map((p,i)=>({id:'plot'+i,x:p.x,z:p.z,r:1.55,icon:'🥕',name:'畑 '+(i+1)})),...resourceSpots.map((p,i)=>({id:'resource'+i,x:p.x,z:p.z,r:1.70,icon:p.type==='fruit'?'🧺':'📦',name:p.name})),...shells.map((p,i)=>({id:'shell'+i,x:p.x,z:p.z,r:1.5,icon:'🐚',name:'貝がら'})),...EXPANSION.places,REDEVELOPMENT.marker,...SEA.stations,...SEA.places,...INDUSTRY.places,...KART.places,...(BATTLE.marker?[BATTLE.marker]:[])];
+const things=[{id:'home',x:-6,z:-2.4,r:2.05,icon:'🏡',name:'わたしの家の入口'}, {id:'shop',x:6,z:-2.4,r:2.05,icon:'🏪',name:'フリーダム商店の入口'}, {id:'npc',x:1.9,z:.9,r:2.2,icon:'🐱',name:'住民のミミ'}, mokoThing, {id:'pond',x:-7,z:6,r:3.5,icon:'🎣',name:'おさかな池'}, ...farmPlots.map((p,i)=>({id:'plot'+i,x:p.x,z:p.z,r:1.55,icon:'🥕',name:'畑 '+(i+1)})),...resourceSpots.map((p,i)=>({id:'resource'+i,x:p.x,z:p.z,r:1.70,icon:p.type==='fruit'?'🧺':'📦',name:p.name})),...shells.map((p,i)=>({id:'shell'+i,x:p.x,z:p.z,r:1.5,icon:'🐚',name:'貝がら'})),...EXPANSION.places,REDEVELOPMENT.marker,...SEA.stations,...SEA.places,...INDUSTRY.places,...KART.places,...(BATTLE.marker?[BATTLE.marker]:[])];
 function hasResource(t){if(t.id.startsWith('resource'))return !resourceCollected(Number(t.id.slice(8)));if(t.id.startsWith('shell'))return !state.shells.includes(Number(t.id.slice(5)));return true}
 function findNearby(){if(!indoor.room){const station=SEA.nearestStation(state.x,state.z);if(station)return station;
  // The whole viewing apron around the rocket is an active control area.
@@ -936,7 +936,7 @@ function beginSeaJourney(){
  overviewMode=false;seaLineOverview=false;$('redevelopmentViewBtn').classList.remove('active');
  for(const dir of Object.keys(input))input[dir]=false;
  $('trainHud').hidden=false;$('app').classList.add('train-riding');
- $('trainHudText').textContent='🚆 こもれびシーライン · '+(railRide.to==='commerce'?'みなと駅':'こもれび駅')+'へ';
+ $('trainHudText').textContent='🚆 フリーダムシーライン · '+(railRide.to==='commerce'?'みなと駅':'フリーダム駅')+'へ';
  $('interactHint').textContent='🚆 海の上を走っているよ';
  $('actionBtn').textContent='🚆 移動中…';
  save();
@@ -954,7 +954,7 @@ function updateSeaRide(now){
  camFocus.x=state.x;camFocus.z=state.z;paused=false;
  $('trainHud').hidden=true;$('app').classList.remove('train-riding');
  nearest=null;setContext();save();updateHud();
- showToast(railRide.to==='commerce'?'🛍️ 商業島に到着！ お店を探検しよう':'🌿 こもれび島に帰ってきたよ！');
+ showToast(railRide.to==='commerce'?'🛍️ 商業島に到着！ お店を探検しよう':'🌿 フリーダムアイランドに帰ってきたよ！');
 }
 function startAirshow(){
  if(!AIRSHOW||indoor.room||paused||railRide.active||rocketCameraActive||KART.active()
@@ -1004,7 +1004,7 @@ function playRareChime(){
 }
 function save(){try{const snapshot=(indoor.room||indoor.transition)&&indoor.original?{...state,x:indoor.original.x,z:indoor.original.z,angle:indoor.original.angle}:state;localStorage.setItem(KEY,JSON.stringify(snapshot));$('saveStatus').textContent='● セーブ済'}catch{$('saveStatus').textContent='⚠ 保存できません'}}
 function updateRedevelopmentHud(){const p=REDEVELOPMENT.clamp(state.redevelopmentProgress);$('redevelopmentPercent').textContent=p+'%';$('redevelopmentLabel').textContent=p>=100?'🏙️ 新しいマンションが完成！':'🏗️ 島の再開発中 · '+REDEVELOPMENT.stage(p);if($('redevelopmentFill').style)$('redevelopmentFill').style.width=p+'%';$('redevelopmentHud').setAttribute?.('aria-label','島の再開発 '+p+'%・詳細を開く')}
-function updateHud(){ updateClockHud();updateRedevelopmentHud();$('coinPill').textContent='🪙 '+state.coins;if($('islandNamePill'))$('islandNamePill').textContent=state.currentIsland==='commerce'?'🛍️ 商業島・みなと島':'🌿 こもれび島';$('redevelopmentViewBtn').textContent=state.currentIsland==='commerce'?'🏙️':'🏗️';
+function updateHud(){ updateClockHud();updateRedevelopmentHud();$('coinPill').textContent='🪙 '+state.coins;if($('islandNamePill'))$('islandNamePill').textContent=state.currentIsland==='commerce'?'🛍️ 商業島・みなと島':'🌿 フリーダムアイランド';$('redevelopmentViewBtn').textContent=state.currentIsland==='commerce'?'🏙️':'🏗️';
  let msg='🎉 おねがい達成！';if(!state.claimed[0])msg='🍎 果物を3個集めよう '+Math.min(3,state.questBerries)+'/3';else if(!state.claimed[1])msg='🏪 お店で何か売ってみよう';else if(!state.claimed[2])msg='🥕 畑でにんじんを育てよう';$('missionShort').textContent=msg}
 function setContext(){if(KART.active()||battleSession?.active)return;if(fishing.stage!=='idle'||indoor.transition||watering.active||railRide.active)return;const t=nearest;if(indoor.room){const names={exit:'島に出る',clerk:'店員さんと話す',seeds:'商品を見る',goods:'買取をお願い',bed:'ベッドで休む',dresser:'着替える',table:'作業テーブルを見る'};$('interactHint').textContent=t?t.icon+' '+t.name+' に近づいたよ':'🏠 室内を歩いて探検しよう';$('actionBtn').textContent=t?'✨ '+names[t.id]:'✨ 調べる';return}$('interactHint').textContent=t?t.icon+' '+t.name+' が近くにあるよ':'🌱 島を自由に探検しよう';$('actionBtn').textContent=t?'✨ '+(t.id==='shop'?'お店に入る':(t.id==='npc'||t.id==='moko')?'話しかける':t.id==='home'?'家に入る':t.id==='cottage'?'コテージに入る':t.id==='seaStationHome'||t.id==='seaStationCity'?'列車に乗る':t.id.startsWith('city')?'施設を利用する':t.id==='redevelopment'?'工事現場を見る':t.id==='battleArena'?'バトルをする':t.id==='kartTrack'?'カートレース':t.id==='industrialFactory'?'工場を見る':t.id==='industrialPort'?'積み込み港を見る':t.id==='spaceport'?(SPACE.phase(performance.now()).active?'発射進行中':'🚀 ロケット発射'):t.id==='camp'?'休憩する':t.id==='falls'?'滝を眺める':t.id==='pier'?'海を眺める':t.id==='pond'?'釣りをする':t.id.startsWith('plot')?plotActionLabel(Number(t.id.slice(4))):t.id.startsWith('shell')?'拾う':t.id.startsWith('resource')?'受け取る':'採集する'):'✨ 調べる'}
 function give(id,amount){state.inventory[id]=(state.inventory[id]||0)+amount}
@@ -1048,7 +1048,7 @@ function startKartRace(){
 function stopKartRace(){
  KART.stop();
  if(kartPriorView){overviewMode=kartPriorView.overviewMode;seaLineOverview=kartPriorView.seaLineOverview;industrialOverview=kartPriorView.industrialOverview;festivalShow=kartPriorView.festivalShow;cameraYaw=kartPriorView.yaw;cameraPitch=kartPriorView.pitch;cameraZoom=kartPriorView.zoom;cameraPan.x=kartPriorView.panX;cameraPan.z=kartPriorView.panZ;camFocus.x=kartPriorView.focusX;camFocus.z=kartPriorView.focusZ;}
- kartPriorView=null;$('redevelopmentViewBtn').classList.toggle('active',overviewMode);nearest=findNearby();setContext();showToast('🌿 こもれび島に戻ったよ');
+ kartPriorView=null;$('redevelopmentViewBtn').classList.toggle('active',overviewMode);nearest=findNearby();setContext();showToast('🌿 フリーダムアイランドに戻ったよ');
 }
 
 function updateBattleAudioButton(){
@@ -1215,7 +1215,7 @@ function interact(){if(paused||battleSession?.active)return;if(indoor.room){inte
   else if(id==='camp')showToast('🏕️ 森のキャンプ場。焚き火を囲んでひと休み！');
   else if(id==='falls')showToast('💦 滝から流れる小川。木の橋を渡ってみよう！');
   else if(id==='pier')showToast('🛶 海辺の桟橋。波がきらきらしているよ！');
-   else if(id==='westVillage')showToast('🏘️ 新しい西町。昔からのこもれび島と歩道でつながっているよ！');
+   else if(id==='westVillage')showToast('🏘️ 新しい西町。昔からのフリーダムアイランドと歩道でつながっているよ！');
    else if(id==='westResidences')showToast('🏡 丘の住宅街。建物は住民の背丈に合わせた階高で建てられているよ！');
    else if(id==='hillPark')showToast('🌄 見晴らし公園。広くなった島を散策してみよう！');
   else if(id==='industrialFactory'||id==='industrialPort')openPanel('industry');
@@ -1402,15 +1402,15 @@ function addButton(parent,label,fn,cls='primary'){const el=document.createElemen
 function openPanel(type){panelType=type;paused=true;for(let dir of Object.keys(input))input[dir]=false;document.querySelectorAll('[data-dir]').forEach(e=>e.classList.remove('pressed'));const overlay=$('panelOverlay'),title=$('panelTitle'),content=$('panelContent');content.replaceChildren();overlay.hidden=false;
  if(type==='bag'){title.textContent='🎒 持ち物';for(let id of Object.keys(itemLabels)){let count=state.inventory[id];content.appendChild(row(itemIcons[id],itemLabels[id],count+' 個',null,null))}paragraph(content,'📦 果物と木材は、島の収穫かごと資材置き場でも毎日受け取れるよ。','tip-box');addButton(content,'セーブデータをバックアップ',exportSave,'secondary');addButton(content,'📂 バックアップを読み込む',importSave,'secondary');addButton(content,'🏝️ 新しい木のない島をはじめる',()=>openPanel('restart'),'secondary')}
  else if(type==='restart'){title.textContent='🏝️ 木のない島を最初から始める';paragraph(content,'現在のコイン・持ち物・建設進捗・依頼達成・日数はすべて初期状態に戻ります。現在のセーブはこの画面を開くだけでは消えません。','tip-box');paragraph(content,'必要なら先にバックアップを保存してください。操作後は新しい島から遊び直せます。');addButton(content,'💾 先にバックアップを保存',exportSave,'secondary');addButton(content,'やめる（現在の島に戻る）',()=>openPanel('bag'),'secondary');addButton(content,'初期化して新しい島を始める',restartIsland,'danger')}
- else if(type==='shop'){title.textContent='🏪 こもれび商店';paragraph(content,'いらっしゃいませ！ 今日の買取価格はこちら。');for(let id of ['berry','wood','shell','fish','carrot']){const count=state.inventory[id],p=price(id);content.appendChild(row(itemIcons[id],itemLabels[id]+' ×'+count,'1個 '+p+'コイン','1個売る',()=>{if(state.inventory[id]<=0)return;state.inventory[id]--;state.coins+=p;state.questSold=true;maybeQuest();save();updateHud();openPanel('shop');showToast('🪙 '+p+'コインで売れた！')},count<1))}
+ else if(type==='shop'){title.textContent='🏪 フリーダム商店';paragraph(content,'いらっしゃいませ！ 今日の買取価格はこちら。');for(let id of ['berry','wood','shell','fish','carrot']){const count=state.inventory[id],p=price(id);content.appendChild(row(itemIcons[id],itemLabels[id]+' ×'+count,'1個 '+p+'コイン','1個売る',()=>{if(state.inventory[id]<=0)return;state.inventory[id]--;state.coins+=p;state.questSold=true;maybeQuest();save();updateHud();openPanel('shop');showToast('🪙 '+p+'コインで売れた！')},count<1))}
  tag(content,'h3','🛍️ お買い物');content.appendChild(row('🌱','にんじんの種','30コイン','買う',()=>{if(state.coins<30)return;state.coins-=30;give('seed',1);save();updateHud();openPanel('shop');showToast('🌱 種を1つ買ったよ！')},state.coins<30));content.appendChild(row('🪑','お庭のベンチ','160コイン・家の前に置かれる','買う',()=>{if(state.coins<160||state.furniture>=1)return;state.coins-=160;state.furniture=1;save();updateHud();openPanel('shop');showToast('🪑 お庭にベンチを置いたよ！')},state.coins<160||state.furniture>=1));paragraph(content,'価格は日によって少し変わるよ。果物や建設資材は毎朝また補充されるから、少しずつ貯めてね。','tip-box')}
  else if(type==='home'){title.textContent='🏡 わたしの家';paragraph(content,'木の香りがする小さなおうち。お庭をもっと素敵にしてみよう。');content.appendChild(row('🏠','おうちレベル '+state.houseLevel,'島の暮らしを充実させよう',null,null));content.appendChild(row('🔨','おうちを増築する','400コイン・庭に飾りが増える','増築',()=>{if(state.houseLevel>=2||state.coins<400)return;state.coins-=400;state.houseLevel=2;save();updateHud();openPanel('home');showToast('🏠 おうちを増築したよ！')},state.houseLevel>=2||state.coins<400));paragraph(content,'今後は家の中に入れる機能や家具の配置も増やしていく予定です。','tip-box')}
  else if(type==='npc'){title.textContent='🐱 ミミとのおしゃべり';paragraph(content,'「こんにちは！ ここはのんびり過ごすのがいちばんだよ。果物は島の収穫かごから受け取れるし、畑の野菜も立派に育つの！」');paragraph(content,npcGiftToday?'「はい、今日のプレゼント。にんじんの種を1個あげるね。また明日お話しよう！」':'「さっきあげた種、植えてみた？ 明日またお話ししようね！」','tip-box');addButton(content,'ありがとう！',closePanel)}
- else if(type==='sealine'){title.textContent='🚆 こもれびシーライン';paragraph(content,'🌊 海の上を走る2両編成の列車で「こもれび島」と「商業島」を往復できるよ。運賃は無料。');const map=document.createElement('canvas');map.width=520;map.height=420;map.style.cssText='width:100%;height:auto;border-radius:15px;display:block';content.appendChild(map);SEA.paintMap(map,state);paragraph(content,'🚆 「今すぐ乗車」を押すと、駅に移動してそのまま海を渡るよ。駅の周りを見たいときは「駅へ行く」を選んでね。','tip-box');const here=state.currentIsland==='commerce'?SEA.stations[1]:SEA.stations[0];const toStation=()=>{state.x=here.x;state.z=here.z;state.angle=0;camFocus.x=state.x;camFocus.z=state.z;overviewMode=false;seaLineOverview=false;nearest=findNearby();closePanel();save();};addButton(content,'🚆 '+(here.island==='home'?'商業島':'こもれび島')+'へ今すぐ乗車',()=>{toStation();if(!beginSeaJourney())showToast('🚉 駅で乗車をやり直してね')});addButton(content,'🚉 '+here.name+'へ行く（駅を見たい）',()=>{toStation();showToast('🚉 駅に到着！ 下の「列車に乗る」を押してね')},'secondary');addButton(content,'🌉 2つの島を見渡す',()=>{seaLineOverview=true;overviewMode=false;closePanel();showToast('🌉 海上列車と2つの島が見渡せるよ')},'secondary')}
-  else if(type.startsWith('city')){title.textContent=({cityMall:'🛍️ ショッピングモール',cityCafe:'☕ 海辺のカフェ',cityMarket:'🧺 駅前マルシェ',cityHotel:'🏨 みなとホテル',cityOffice:'🏢 商業島オフィス',cityWheel:'🎡 海の観覧車',cityPromenade:'🌊 海辺の遊歩道',cityTower:'🏙️ みなと高層街区',cityHomes:'🏘️ 新しい住宅街',cityLibrary:'📚 みなと市民センター',cityPark:'🌳 海風公園',cityMarina:'⛵ マリーナ広場'})[type]||'🛍️ 商業島';const descriptions={cityMall:'商業島で一番大きなショッピング施設。雑貨やお土産が並んでいるよ。',cityCafe:'海の見えるカフェ。コーヒーでひと休みしよう。',cityMarket:'小さなお店が集まるマルシェ。おやつの屋台もあるよ。',cityHotel:'海を見下ろすホテル。ロビーには観光案内もあるよ。',cityOffice:'商業島の再開発を支えるオフィス。ここから街が発展しているよ。',cityWheel:'海を見渡すカラフルな観覧車。',cityPromenade:'木のデッキを歩きながら海の風を感じよう。',cityTower:'高層街区に新しいランドマークが完成。上に伸びる街並みを見上げてみよう。',cityHomes:'駅から歩ける新しい住宅街。バルコニーや植栽のある建物が並ぶよ。',cityLibrary:'本を読んだり勉強したりできる公共施設。新しい広場もあるよ。',cityPark:'池や遊歩道のある大きな公園。広がった商業島でゆっくり散策しよう。',cityMarina:'海風を感じる海辺の広場。海上列車と港を眺めよう。'};paragraph(content,descriptions[type]||'商業島を探検しよう。');const buy=(item,price,label)=>content.appendChild(row(itemIcons[item],label,price+'コイン','買う',()=>{if(state.coins<price)return;state.coins-=price;give(item,1);save();updateHud();openPanel(type);showToast(itemIcons[item]+' '+label+'を買ったよ！')},state.coins<price));if(type==='cityMall')buy('souvenir',90,'商業島のおみやげ');else if(type==='cityCafe')buy('coffee',45,'島のコーヒー');else if(type==='cityMarket'){buy('snack',35,'焼きたてのおやつ');content.appendChild(row('🐟','新鮮なお魚を売る','魚1匹・110コイン','売る',()=>{if(state.inventory.fish<=0)return;state.inventory.fish--;state.coins+=110;save();updateHud();openPanel(type);showToast('🐟 110コインで売れた！')},state.inventory.fish<=0));}else if(type==='cityWheel')paragraph(content,'🎡 海上列車とこもれび島を眺められるよ。','tip-box');else if(type==='cityHotel')paragraph(content,'🚉 みなと駅から海上列車に乗って、いつでもこもれび島に帰れるよ。','tip-box');addButton(content,'散策に戻る',closePanel,'secondary')}
+ else if(type==='sealine'){title.textContent='🚆 フリーダムシーライン';paragraph(content,'🌊 海の上を走る2両編成の列車で「フリーダムアイランド」と「商業島」を往復できるよ。運賃は無料。');const map=document.createElement('canvas');map.width=520;map.height=420;map.style.cssText='width:100%;height:auto;border-radius:15px;display:block';content.appendChild(map);SEA.paintMap(map,state);paragraph(content,'🚆 「今すぐ乗車」を押すと、駅に移動してそのまま海を渡るよ。駅の周りを見たいときは「駅へ行く」を選んでね。','tip-box');const here=state.currentIsland==='commerce'?SEA.stations[1]:SEA.stations[0];const toStation=()=>{state.x=here.x;state.z=here.z;state.angle=0;camFocus.x=state.x;camFocus.z=state.z;overviewMode=false;seaLineOverview=false;nearest=findNearby();closePanel();save();};addButton(content,'🚆 '+(here.island==='home'?'商業島':'フリーダムアイランド')+'へ今すぐ乗車',()=>{toStation();if(!beginSeaJourney())showToast('🚉 駅で乗車をやり直してね')});addButton(content,'🚉 '+here.name+'へ行く（駅を見たい）',()=>{toStation();showToast('🚉 駅に到着！ 下の「列車に乗る」を押してね')},'secondary');addButton(content,'🌉 2つの島を見渡す',()=>{seaLineOverview=true;overviewMode=false;closePanel();showToast('🌉 海上列車と2つの島が見渡せるよ')},'secondary')}
+  else if(type.startsWith('city')){title.textContent=({cityMall:'🛍️ ショッピングモール',cityCafe:'☕ 海辺のカフェ',cityMarket:'🧺 駅前マルシェ',cityHotel:'🏨 みなとホテル',cityOffice:'🏢 商業島オフィス',cityWheel:'🎡 海の観覧車',cityPromenade:'🌊 海辺の遊歩道',cityTower:'🏙️ みなと高層街区',cityHomes:'🏘️ 新しい住宅街',cityLibrary:'📚 みなと市民センター',cityPark:'🌳 海風公園',cityMarina:'⛵ マリーナ広場'})[type]||'🛍️ 商業島';const descriptions={cityMall:'商業島で一番大きなショッピング施設。雑貨やお土産が並んでいるよ。',cityCafe:'海の見えるカフェ。コーヒーでひと休みしよう。',cityMarket:'小さなお店が集まるマルシェ。おやつの屋台もあるよ。',cityHotel:'海を見下ろすホテル。ロビーには観光案内もあるよ。',cityOffice:'商業島の再開発を支えるオフィス。ここから街が発展しているよ。',cityWheel:'海を見渡すカラフルな観覧車。',cityPromenade:'木のデッキを歩きながら海の風を感じよう。',cityTower:'高層街区に新しいランドマークが完成。上に伸びる街並みを見上げてみよう。',cityHomes:'駅から歩ける新しい住宅街。バルコニーや植栽のある建物が並ぶよ。',cityLibrary:'本を読んだり勉強したりできる公共施設。新しい広場もあるよ。',cityPark:'池や遊歩道のある大きな公園。広がった商業島でゆっくり散策しよう。',cityMarina:'海風を感じる海辺の広場。海上列車と港を眺めよう。'};paragraph(content,descriptions[type]||'商業島を探検しよう。');const buy=(item,price,label)=>content.appendChild(row(itemIcons[item],label,price+'コイン','買う',()=>{if(state.coins<price)return;state.coins-=price;give(item,1);save();updateHud();openPanel(type);showToast(itemIcons[item]+' '+label+'を買ったよ！')},state.coins<price));if(type==='cityMall')buy('souvenir',90,'商業島のおみやげ');else if(type==='cityCafe')buy('coffee',45,'島のコーヒー');else if(type==='cityMarket'){buy('snack',35,'焼きたてのおやつ');content.appendChild(row('🐟','新鮮なお魚を売る','魚1匹・110コイン','売る',()=>{if(state.inventory.fish<=0)return;state.inventory.fish--;state.coins+=110;save();updateHud();openPanel(type);showToast('🐟 110コインで売れた！')},state.inventory.fish<=0));}else if(type==='cityWheel')paragraph(content,'🎡 海上列車とフリーダムアイランドを眺められるよ。','tip-box');else if(type==='cityHotel')paragraph(content,'🚉 みなと駅から海上列車に乗って、いつでもフリーダムアイランドに帰れるよ。','tip-box');addButton(content,'散策に戻る',closePanel,'secondary')}
   else if(type==='redevelopment'){const p=REDEVELOPMENT.clamp(state.redevelopmentProgress);title.textContent='🏗️ 島の再開発計画';paragraph(content,'高層マンションを島の右奥で建設中！ くらしの広場や自然はそのまま残す計画です。');content.appendChild(row('🏢','マンション工事 '+p+'%',REDEVELOPMENT.stage(p),null,null));const track=document.createElement('div');track.style.cssText='height:12px;background:#e8e5d7;border-radius:9px;overflow:hidden;margin:12px 0';const fill=document.createElement('div');fill.style.cssText='height:100%;background:#82b991;width:'+p+'%';track.append(fill);content.append(track);if(p<100){paragraph(content,'木材2個を現場へ届けると建設が8%進むよ。工事は日本の日付が変わると少しずつ進むよ。','tip-box');content.appendChild(row('🪵','建設資材を納品する','木材 2個・所持 '+state.inventory.wood+'個','納品',()=>{if(state.inventory.wood<2)return;state.inventory.wood-=2;state.redevelopmentProgress=REDEVELOPMENT.clamp(state.redevelopmentProgress+8);rebuildWorld();updateHud();save();openPanel('redevelopment');showToast('🏗️ 資材を届けたよ！ 工事が8%進んだ！')},state.inventory.wood<2));}else paragraph(content,'🎉 完成おめでとう！ 建設用の足場と作業員がなくなり、新しいマンションが島の風景に加わったよ。','tip-box');addButton(content,'島の景色に戻る',closePanel,'secondary')}
   else if(type==='kart'){
-    title.textContent='🏁 こもれび GRAND PRIX';
+    title.textContent='🏁 フリーダム GRAND PRIX';
     paragraph(content,'カートレースの映像を専用3Dエンジンで作り直しています。曲線の路面、光と影、丸みのある車体、ヘルメット姿のドライバーを新しいレース画面で体験しよう！');
     content.appendChild(row('✨','NEW 高品質3Dプレビュー','Three.js専用レース画面（試作版）',null,null));
     content.appendChild(row('🏆','グランプリ','CPU7台・3周・アイテム・ジャンプ',null,null));
@@ -1423,7 +1423,7 @@ function openPanel(type){panelType=type;paused=true;for(let dir of Object.keys(i
     addButton(content,'島に戻る',closePanel,'secondary');
    }
    else if(type==='industry'){
-   title.textContent='🏭 こもれび自動車工場と輸出港';
+   title.textContent='🏭 フリーダム自動車工場と輸出港';
    paragraph(content,'島の南東に新しい自動車産業地区ができたよ！ 工場から完成車が続々出発し、積み込みヤードを抜けて大型の自動車運搬船に乗り込むよ。');
    content.appendChild(row('🏭','自動車工場','完成車の製造・搬出',null,null));
    content.appendChild(row('🚗','出荷ルート','工場 → 道路 → 待機ヤード → 船内',null,null));
@@ -1443,7 +1443,7 @@ function openPanel(type){panelType=type;paused=true;for(let dir of Object.keys(i
    addButton(content,'🚢 港で積み込みを見学する',()=>{visit(45.4,23.2);cameraYaw=.35;cameraZoom=.76;showToast('🚢 船のスロープに車が入っていくよ！')},'secondary');
    addButton(content,'島へ戻る',closePanel,'secondary');
   }
-  else if(type==='spaceport'){title.textContent='🚀 こもれび宇宙港';paragraph(content,'新しく埋め立てた西南地区にロケット発射台・整備格納庫・発射管制棟が完成！ 本島の住宅街から離れた場所にあるよ。');const status=SPACE.phase(performance.now());content.appendChild(row('🚀','発射台',status.label,null,null));paragraph(content,'発射ボタンを押すと約6秒のカウントダウン後、3Dロケットが炎と煙を出しながら上昇するよ。打ち上げ後は自動的に再準備されるよ。','tip-box');const travel=()=>{if(indoor.room)return;state.x=SPACE.marker.x;state.z=SPACE.marker.z;state.currentIsland='home';state.angle=0;camFocus.x=state.x;camFocus.z=state.z;overviewMode=false;seaLineOverview=false;festivalShow=false;cameraZoom=.77;cameraPitch=-.20;cameraYaw=0;nearest=findNearby();closePanel();save()};addButton(content,status.active?'🚀 打ち上げ進行中':'🚀 ここからロケット発射を見る',()=>{
+  else if(type==='spaceport'){title.textContent='🚀 フリーダム宇宙港';paragraph(content,'新しく埋め立てた西南地区にロケット発射台・整備格納庫・発射管制棟が完成！ 本島の住宅街から離れた場所にあるよ。');const status=SPACE.phase(performance.now());content.appendChild(row('🚀','発射台',status.label,null,null));paragraph(content,'発射ボタンを押すと約6秒のカウントダウン後、3Dロケットが炎と煙を出しながら上昇するよ。打ち上げ後は自動的に再準備されるよ。','tip-box');const travel=()=>{if(indoor.room)return;state.x=SPACE.marker.x;state.z=SPACE.marker.z;state.currentIsland='home';state.angle=0;camFocus.x=state.x;camFocus.z=state.z;overviewMode=false;seaLineOverview=false;festivalShow=false;cameraZoom=.77;cameraPitch=-.20;cameraYaw=0;nearest=findNearby();closePanel();save()};addButton(content,status.active?'🚀 打ち上げ進行中':'🚀 ここからロケット発射を見る',()=>{
   if(status.active)return;
   closePanel();launchRocketWithView('here');
  },status.active?'secondary':'primary');
@@ -1453,7 +1453,7 @@ function openPanel(type){panelType=type;paused=true;for(let dir of Object.keys(i
  openPanel('spaceport');
 },'secondary');}
 addButton(content,'島へ戻る',closePanel,'secondary')}
-  else if(type==='map'){title.textContent='🗺 こもれび島の地図';const map=document.createElement('canvas');map.width=520;map.height=420;map.setAttribute('aria-label','島の地図と現在位置');map.style.cssText='display:block;width:100%;height:auto;border-radius:17px;border:2px solid #f7ead0;background:#abdadd';content.appendChild(map);SEA.paintMap(map,state);paragraph(content,'🔴 赤い点が現在地。海上列車「こもれびシーライン」で2つの島を往復できるよ。駅で「列車に乗る」を押そう。','tip-box')}
+  else if(type==='map'){title.textContent='🗺 フリーダムアイランドの地図';const map=document.createElement('canvas');map.width=520;map.height=420;map.setAttribute('aria-label','島の地図と現在位置');map.style.cssText='display:block;width:100%;height:auto;border-radius:17px;border:2px solid #f7ead0;background:#abdadd';content.appendChild(map);SEA.paintMap(map,state);paragraph(content,'🔴 赤い点が現在地。海上列車「フリーダムシーライン」で2つの島を往復できるよ。駅で「列車に乗る」を押そう。','tip-box')}
   else if(type==='quests'){title.textContent='📋 島のおねがい';const quests=[{done:state.questBerries>=3,claimed:state.claimed[0],txt:'🍎 果物を3個集めよう',progress:Math.min(3,state.questBerries)+'/3',reward:70},{done:state.questSold,claimed:state.claimed[1],txt:'🏪 商店で何か売ろう',progress:state.questSold?'達成':'未達成',reward:80},{done:state.questGrown,claimed:state.claimed[2],txt:'🥕 にんじんを育てて収穫しよう',progress:state.questGrown?'達成':'未達成',reward:100}];for(const q of quests){content.appendChild(row(q.claimed?'✅':'⭐',q.txt,q.progress+' ・報酬 '+q.reward+'コイン',null,null))}paragraph(content,'おねがいは自動で達成・報酬受け取りになるよ。','tip-box')}
  updateHud()}
 function closePanel(){$('panelOverlay').hidden=true;paused=false;panelType='';setContext()}
