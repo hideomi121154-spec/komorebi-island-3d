@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#e1f6e6">
-  <meta name="description" content="こもれび島 3D — 島で歩く、集める、育てる。オリジナルの小さな生活ゲーム。">
-  <title>こもれび島 3D | 小さな島の暮らし</title>
+  <meta name="description" content="FREEDOM ISLAND — 島で歩く、集める、育てる。オリジナルの小さな生活ゲーム。">
+  <title>FREEDOM ISLAND | 自由に生きる、もうひとつの世界。</title>
   <link rel="stylesheet" href="styles.css?v=20261205-forestbattle7">
 </head>
 <body>
@@ -13,27 +13,27 @@
   <div id="poster" aria-hidden="true">
     <div class="poster-sky"></div><div class="poster-water"></div><div class="poster-island"></div>
     <div class="poster-house"><span>🏡</span></div><div class="poster-player">🧑🏻</div>
-    <div class="poster-copy">🌿 こもれび島 3D<small>島で、あたらしい毎日を。</small></div>
+    <div class="poster-copy">🌿 FREEDOM ISLAND<small>島で、あたらしい毎日を。</small></div>
     <div class="poster-note">この画面で島が動かない場合は、<br>ZIPをWebサイトとして公開してSafariで開いてください。</div>
   </div>
-  <canvas id="gameCanvas" aria-label="3Dのこもれび島"></canvas>
+  <canvas id="gameCanvas" aria-label="3Dのフリーダムアイランド"></canvas>
   <canvas id="battleFxCanvas" aria-hidden="true"></canvas>
   <div id="nightSky" class="night-sky" aria-hidden="true"><div class="night-moon"></div></div>
   <div class="top-hud">
-    <div class="brand"><span class="brand-leaf">✿</span><div><strong>こもれび島 <em>3D</em></strong><small>小さな島の暮らし</small><span class="clock-pill" id="timePill" aria-label="日本標準時と同期中">🕘 00:00 · JST</span></div></div>
+    <div class="brand"><span class="brand-leaf">✿</span><div><strong>FREEDOM <em>ISLAND</em></strong><small>自由に生きる、もうひとつの世界。</small><span class="clock-pill" id="timePill" aria-label="日本標準時と同期中">🕘 00:00 · JST</span></div></div>
     <div class="top-right"><span class="pill" id="dayPill">☀️ 1日目</span><span class="pill gold" id="coinPill">🪙 120</span></div>
   </div>
   <div id="statusBar"><span id="missionShort">🍎 果物を3個集めよう</span><span id="saveStatus">● セーブ済</span></div>
-  <div id="islandNamePill" class="island-name-pill">🌿 こもれび島</div>
+  <div id="islandNamePill" class="island-name-pill">🌿 フリーダムアイランド</div>
   <button type="button" id="battleBtn" class="island-battle-entry" aria-label="島のオリジナルモンスターバトルを始める">⚔️ バトル</button>
   <button type="button" id="airshowBtn" class="airshow-entry" aria-label="6機編隊の航空ショーを開始する" title="昼の6機編隊航空ショー" hidden>✈️ 航空ショー</button>
   <div id="airshowHud" class="airshow-hud" role="status" aria-live="off" hidden>✈️ 6機編隊が島の上空を通過中！</div>
-  <div class="edge-buttons"><button id="rotateLeft" aria-label="カメラを左回転">↶</button><button id="rotateRight" aria-label="カメラを右回転">↷</button><button id="islandMapBtn" aria-label="拡張された島の地図を開く" title="島マップ">🗺</button><button id="redevelopmentViewBtn" class="active" aria-label="島の再開発を見渡す・通常カメラに戻す" title="再開発を見渡す">🏗️</button><button id="seaLineBtn" aria-label="こもれびシーラインの路線図・駅へ移動" title="海上列車と商業島">🚆</button><button id="spaceportBtn" aria-label="こもれび宇宙港のロケット発射台へ" title="ロケット発射台">🚀</button><button id="industryBtn" aria-label="自動車工場と完成車輸出港へ" title="自動車産業地区">🏭</button><button id="kartBtn" aria-label="こもれびサーキットでカートレース" title="カートレース場">🏎️</button><a class="dimension-link" id="dimensionGateBtn" href="./dimension-hub.html" aria-label="3Dと2Dの異世界ひろばへ" title="3Dと2Dの世界・交流ひろば">🌈</a></div>
+  <div class="edge-buttons"><button id="rotateLeft" aria-label="カメラを左回転">↶</button><button id="rotateRight" aria-label="カメラを右回転">↷</button><button id="islandMapBtn" aria-label="拡張された島の地図を開く" title="島マップ">🗺</button><button id="redevelopmentViewBtn" class="active" aria-label="島の再開発を見渡す・通常カメラに戻す" title="再開発を見渡す">🏗️</button><button id="seaLineBtn" aria-label="フリーダムシーラインの路線図・駅へ移動" title="海上列車と商業島">🚆</button><button id="spaceportBtn" aria-label="フリーダム宇宙港のロケット発射台へ" title="ロケット発射台">🚀</button><button id="industryBtn" aria-label="自動車工場と完成車輸出港へ" title="自動車産業地区">🏭</button><button id="kartBtn" aria-label="フリーダムサーキットでカートレース" title="カートレース場">🏎️</button><a class="dimension-link" id="dimensionGateBtn" href="./dimension-hub.html" aria-label="3Dと2Dの異世界ひろばへ" title="3Dと2Dの世界・交流ひろば">🌈</a></div>
   <button id="redevelopmentHud" class="redevelopment-status" aria-label="島の再開発 32%・詳細を開く" type="button"><span class="redevelopment-top"><strong id="redevelopmentLabel">🏗️ 島の再開発中 · 基礎・低層階を建設中</strong><strong id="redevelopmentPercent">32%</strong></span><span class="redevelopment-track"><span id="redevelopmentFill" class="redevelopment-fill" style="width:32%"></span></span></button>
   <div id="spaceHud" class="space-launch-hud" role="status" aria-live="polite" hidden></div>
-  <div id="trainHud" class="sea-train-hud" hidden><span id="trainHudText">🚆 こもれびシーラインで移動中…</span><span class="sea-train-progress" aria-hidden="true"><span></span></span></div>
-  <div id="kartHud" class="kart-hud" hidden aria-label="こもれび群島グランプリのレース画面">
-    <div class="kart-hud-panel"><strong id="kartStatus">🏁 こもれび群島グランプリ</strong><span id="kartRaceMeta">順位 1/8 · 1/3周 · 0 km/h · 00:00</span><div id="kartSponsors" class="kart-sponsor-strip" aria-label="こもれびグランプリのスポンサー">🏁 PRESENTED BY <b>KOMO MOTOR</b> <span>✦</span> <b>MINT ENERGY</b> <span>✦</span> <b>NOVA TECH</b></div><div class="kart-race-actions"><button id="kartAutoToggle" type="button">🚗 オート加速 ON</button><button id="kartRestart" type="button" hidden>🔁 もう一度</button><button id="kartQuit" type="button">🏝️ 島へ戻る</button></div></div>
+  <div id="trainHud" class="sea-train-hud" hidden><span id="trainHudText">🚆 フリーダムシーラインで移動中…</span><span class="sea-train-progress" aria-hidden="true"><span></span></span></div>
+  <div id="kartHud" class="kart-hud" hidden aria-label="フリーダム群島グランプリのレース画面">
+    <div class="kart-hud-panel"><strong id="kartStatus">🏁 フリーダム群島グランプリ</strong><span id="kartRaceMeta">順位 1/8 · 1/3周 · 0 km/h · 00:00</span><div id="kartSponsors" class="kart-sponsor-strip" aria-label="フリーダムグランプリのスポンサー">🏁 PRESENTED BY <b>KOMO MOTOR</b> <span>✦</span> <b>MINT ENERGY</b> <span>✦</span> <b>NOVA TECH</b></div><div class="kart-race-actions"><button id="kartAutoToggle" type="button">🚗 オート加速 ON</button><button id="kartRestart" type="button" hidden>🔁 もう一度</button><button id="kartQuit" type="button">🏝️ 島へ戻る</button></div></div>
     <canvas id="kartMiniMap" class="kart-minimap" width="150" height="150" aria-label="コースとカートの現在位置"></canvas>
     <div class="kart-touch-controls" aria-label="カート操作">
       <div class="kart-steering"><button id="kartSteerLeft" type="button" aria-label="左にハンドル">◀</button><button id="kartSteerRight" type="button" aria-label="右にハンドル">▶</button></div>
@@ -41,7 +41,7 @@
     </div>
   </div>
   <section id="battleHud" class="battle-hud" aria-label="島のモンスターバトル" hidden>
-    <div class="battle-hud-top"><strong>⚔️ こもれび バトル広場</strong><div class="battle-nav"><button id="battleBackBtn" type="button" hidden>↩ 技を戻す</button><button id="battleAudioBtn" type="button" aria-pressed="true" aria-label="バトル音の切り替え" hidden>🔊 音 ON</button><button id="battleQuitBtn" type="button">✕ やめる</button></div></div>
+    <div class="battle-hud-top"><strong>⚔️ フリーダム バトル広場</strong><div class="battle-nav"><button id="battleBackBtn" type="button" hidden>↩ 技を戻す</button><button id="battleAudioBtn" type="button" aria-pressed="true" aria-label="バトル音の切り替え" hidden>🔊 音 ON</button><button id="battleQuitBtn" type="button">✕ やめる</button></div></div>
     <div class="battle-hp-grid">
       <div class="battle-hp-card"><strong id="battlePlayerName">⚡ ピリモ Lv.16</strong><span>HP <span id="battlePlayerHP">48 / 48</span></span><div class="battle-meter"><span id="battlePlayerFill"></span></div></div>
       <div class="battle-hp-card"><strong id="battleFoeName">🍃 ハルリザ Lv.15</strong><span>HP <span id="battleFoeHP">52 / 52</span></span><div class="battle-meter"><span id="battleFoeFill"></span></div></div>
@@ -70,7 +70,7 @@
   </div>
   <div id="loadingBanner">島の準備をしています…</div>
   <div class="overlay" id="panelOverlay" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"><div class="panel-head"><h2 id="panelTitle">持ち物</h2><button id="panelClose" aria-label="閉じる">✕</button></div><div id="panelContent"></div></section></div>
-  <div class="overlay" id="welcomeOverlay" hidden><section class="panel welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"><div class="welcome-icon">🏝️</div><h2 id="welcomeTitle">こもれび島へようこそ！</h2><p>ここは、あなただけの小さな島。かごから果物を受け取り、お店で売ったり、野菜を育てたり。ゆっくり暮らしてみましょう。</p><div class="tips"><strong>操作方法</strong><span>🎮 左下の矢印で移動</span><span>✨ 近くに寄って「調べる」</span><span>↶ ↷ でカメラを回転</span><span>🚆 右の列車ボタンで商業島へ！</span><span>🌈 異世界ひろばで2D・3Dを探検</span></div><button class="primary" id="startBtn">島の暮らしをはじめる →</button></section></div>
+  <div class="overlay" id="welcomeOverlay" hidden><section class="panel welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"><div class="welcome-icon">🏝️</div><h2 id="welcomeTitle">フリーダムアイランドへようこそ！</h2><p>ここは、あなただけの小さな島。かごから果物を受け取り、お店で売ったり、野菜を育てたり。ゆっくり暮らしてみましょう。</p><div class="tips"><strong>操作方法</strong><span>🎮 左下の矢印で移動</span><span>✨ 近くに寄って「調べる」</span><span>↶ ↷ でカメラを回転</span><span>🚆 右の列車ボタンで商業島へ！</span><span>🌈 異世界ひろばで2D・3Dを探検</span></div><button class="primary" id="startBtn">島の暮らしをはじめる →</button></section></div>
 
 
   <div id="fishHud" class="fish-hud" data-stage="ready" hidden>
@@ -102,12 +102,12 @@
 <script src="moko3d.js?v=20261111-v17" defer></script>
 <script src="expansion3d.js?v=20261112-v23" defer></script>
 <script src="redevelopment3d.js?v=20261120-material1" defer></script>
-<script src="sealine3d.js?v=20261126-graphics2" defer></script>
-<script src="world-expansion-v23.js?v=20261112-v24" defer></script>
-<script src="spaceport3d.js?v=20261114-v41" defer></script>
+<script src="sealine3d.js?v=20261207-freedom1" defer></script>
+<script src="world-expansion-v23.js?v=20261207-freedom1" defer></script>
+<script src="spaceport3d.js?v=20261207-freedom1" defer></script>
 <script src="launch-audio.js?v=20261113-v30" defer></script>
-<script src="industry3d.js?v=20261113-v31" defer></script>
-<script src="kart3d.js?v=20261113-v38" defer></script>
+<script src="industry3d.js?v=20261207-freedom1" defer></script>
+<script src="kart3d.js?v=20261207-freedom1" defer></script>
 <script src="nightfestival.js?v=20261126-rare2" defer></script>
 <script src="airshow3d.js?v=20261123-a1" defer></script>
 <script src="render-quality.js?v=20261128-collision-hd1" defer></script>
@@ -116,6 +116,6 @@
 <script src="battle-effects.js?v=20261118-b4" defer></script>
 <script src="battle-audio.js?v=20261205-forestbattle7" defer></script>
 <script src="island-life3d.js?v=20261119-life2" defer></script>
-<script src="game.js?v=20261207-boat1" defer></script>
+<script src="game.js?v=20261207-freedom1" defer></script>
 </body>
 </html>
