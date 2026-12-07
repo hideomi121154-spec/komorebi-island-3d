@@ -139,9 +139,13 @@ function pose(a,now){
  const yaw=Math.atan2(segment.to[0]-segment.from[0],segment.to[1]-segment.from[1]);
  return {x,z,yaw,t:now*.001+phases[index],walking};
 }
-function drawDynamic(b,now){
+function drawDynamic(b,now,options={}){
  for(const a of residents){
   const p=pose(a,now),bob=p.walking?Math.abs(Math.sin(p.t*6))*(a.kind==='monster'?.12:.045):a.kind==='monster'?.035*Math.sin(p.t*2):0;
+  const tier=options.lodFor?.(p.x,p.z,a.kind==='person'?2.3:2.1)||0;
+  if(options.lodFor&&tier<=0)continue;
+  const previousLod=b.actorLod;
+  if(options.lodFor)b.actorLod=tier;
   ground(b,p.x,p.z);
   b.setTransform(p.x,bob,p.z,p.yaw);
   if(a.kind==='person')person(b,a,p.t,p.walking);
@@ -150,6 +154,7 @@ function drawDynamic(b,now){
   else if(a.variant==='dog')dog(b,p.t);
   else redPanda(b,p.t);
   b.clearTransform();
+  if(options.lodFor)b.actorLod=previousLod??1;
  }
 }
 window.KomorebiIslandLife={residents,pose,drawDynamic};

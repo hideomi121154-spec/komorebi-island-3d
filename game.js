@@ -32,6 +32,7 @@ const SEA=window.KomorebiSeaLine;
 if(!SEA)throw Error('sealine3d.js is required');
 const NIGHT_LIGHTS=window.KomorebiNightLights||null;
 const NATURE=window.KomorebiNature||null;
+const SCENE_OPT=window.KomorebiSceneOptimization||null;
 const homeCoast={x:EXPANSION.landCenter?.x||0,z:EXPANSION.landCenter?.z||0,rx:EXPANSION.sand[0],rz:EXPANSION.sand[1]};
 const cityCoast={x:SEA.CENTER?.x??52,z:SEA.CENTER?.z??-4.2,rx:(SEA.RADII?.x??20.8)+1.05,rz:(SEA.RADII?.z??16.4)+1.05};
 const shorelines=NATURE?[NATURE.homeShore(EXPANSION.landCenter,EXPANSION.sand),NATURE.cityShore(SEA.CENTER||{x:52,z:-4.2},SEA.RADII||{x:20.8,z:16.4})]:[];
@@ -248,16 +249,17 @@ function sphereGrid(lat,lon){
  return sphereGridCache.get(key);
 }
 class MeshBuilder{
- constructor(smoothLighting=false){this.vertices=[];this.transform=null;this.smoothLighting=smoothLighting;this.architectureDetail=false;this.detailFocus=null;this.characterDetail=false}
+ constructor(smoothLighting=false){this.vertices=[];this.transform=null;this.smoothLighting=smoothLighting;this.architectureDetail=false;this.detailFocus=null;this.characterDetail=false;this.actorLod=1}
  setTransform(x=0,y=0,z=0,yaw=0){this.transform={x,y,z,c:Math.cos(yaw),s:Math.sin(yaw)}}
  clearTransform(){this.transform=null}
  point(p){const t=this.transform;if(!t)return p;return[p[0]*t.c+p[2]*t.s+t.x,p[1]+t.y,-p[0]*t.s+p[2]*t.c+t.z]}
  tri(a,b,c,col){a=this.point(a);b=this.point(b);c=this.point(c);const ab=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],ac=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];let normal=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]];const len=Math.hypot(...normal)||1;normal=normal.map(n=>n/len);const rgb=typeof col==='string'?color(col):col;for(const p of[a,b,c])this.vertices.push(...p,...normal,...rgb)}
  quad(a,b,c,d,col){this.tri(a,b,c,col);this.tri(a,c,d,col)}
  box(x,y,z,w,h,d,col){const x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z0=z-d/2,z1=z+d/2;const p={a:[x0,y0,z0],b:[x1,y0,z0],c:[x1,y0,z1],d:[x0,y0,z1],e:[x0,y1,z0],f:[x1,y1,z0],g:[x1,y1,z1],h:[x0,y1,z1]};this.quad(p.e,p.h,p.g,p.f,col);this.quad(p.a,p.b,p.c,p.d,col);this.quad(p.h,p.d,p.c,p.g,col);this.quad(p.f,p.b,p.a,p.e,col);this.quad(p.e,p.a,p.d,p.h,col);this.quad(p.g,p.c,p.b,p.f,col)}
- cylinder(x,y,z,r,h,segments,col,rTop=r){const y0=y-h/2,y1=y+h/2;for(let i=0;i<segments;i++){const a=i*2*Math.PI/segments,b=(i+1)*2*Math.PI/segments;let p=[x+r*Math.cos(a),y0,z+r*Math.sin(a)],q=[x+r*Math.cos(b),y0,z+r*Math.sin(b)],u=[x+rTop*Math.cos(a),y1,z+rTop*Math.sin(a)],v=[x+rTop*Math.cos(b),y1,z+rTop*Math.sin(b)];let c=typeof col==='string'?color(col):col;const shade=0.94+0.12*Math.sin(i*2);c=mulTint(c,shade);this.quad(p,q,v,u,c);this.tri([x,y1,z],u,v,c);this.tri([x,y0,z],q,p,c)}}
+ cylinder(x,y,z,r,h,segments,col,rTop=r){if(this.actorLod<1)segments=Math.min(segments,Math.max(5,Math.round(segments*this.actorLod)));const y0=y-h/2,y1=y+h/2;for(let i=0;i<segments;i++){const a=i*2*Math.PI/segments,b=(i+1)*2*Math.PI/segments;let p=[x+r*Math.cos(a),y0,z+r*Math.sin(a)],q=[x+r*Math.cos(b),y0,z+r*Math.sin(b)],u=[x+rTop*Math.cos(a),y1,z+rTop*Math.sin(a)],v=[x+rTop*Math.cos(b),y1,z+rTop*Math.sin(b)];let c=typeof col==='string'?color(col):col;const shade=0.94+0.12*Math.sin(i*2);c=mulTint(c,shade);this.quad(p,q,v,u,c);this.tri([x,y1,z],u,v,c);this.tri([x,y0,z],q,p,c)}}
  // Smooth ellipsoid normals are analytic and point outward, including rotated models.
  smoothSphere(x,y,z,rx,ry,rz,col,lat=6,lon=9,yaw=0){
+  if(this.actorLod<1){lat=Math.min(lat,Math.max(3,Math.round(lat*this.actorLod)));lon=Math.min(lon,Math.max(5,Math.round(lon*this.actorLod)));}
   const rgb=typeof col==='string'?color(col):col,cs=Math.cos(yaw),sn=Math.sin(yaw),tr=this.transform;
   const rows=[],grid=sphereGrid(lat,lon);
   for(let j=0;j<=lat;j++){
@@ -281,7 +283,7 @@ class MeshBuilder{
   const t=this.transform,f=this.detailFocus;
   if(this.characterDetail&&t&&f&&Math.max(rx,ry,rz)>=.28&&Math.hypot(t.x-f.x,t.z-f.z)<8){lat=Math.max(lat,12);lon=Math.max(lon,18);}
   return this.smoothSphere(x,y,z,rx,ry,rz,col,lat,lon);
- }const c=typeof col==='string'?color(col):col;for(let j=0;j<lat;j++){const phi0=-Math.PI/2+j*Math.PI/lat,phi1=-Math.PI/2+(j+1)*Math.PI/lat;for(let i=0;i<lon;i++){const a=i*2*Math.PI/lon,b=(i+1)*2*Math.PI/lon;const p=(phi,theta)=>[x+Math.cos(phi)*Math.cos(theta)*rx,y+Math.sin(phi)*ry,z+Math.cos(phi)*Math.sin(theta)*rz];const pp=p(phi0,a),qq=p(phi0,b),rr=p(phi1,b),ss=p(phi1,a);const tone=0.93+0.085*Math.sin(i*5+j*7);const cc=mulTint(c,tone);this.tri(pp,qq,rr,cc);this.tri(pp,rr,ss,cc)}}}
+ }if(this.actorLod<1){lat=Math.min(lat,Math.max(3,Math.round(lat*this.actorLod)));lon=Math.min(lon,Math.max(5,Math.round(lon*this.actorLod)));}const c=typeof col==='string'?color(col):col;for(let j=0;j<lat;j++){const phi0=-Math.PI/2+j*Math.PI/lat,phi1=-Math.PI/2+(j+1)*Math.PI/lat;for(let i=0;i<lon;i++){const a=i*2*Math.PI/lon,b=(i+1)*2*Math.PI/lon;const p=(phi,theta)=>[x+Math.cos(phi)*Math.cos(theta)*rx,y+Math.sin(phi)*ry,z+Math.cos(phi)*Math.sin(theta)*rz];const pp=p(phi0,a),qq=p(phi0,b),rr=p(phi1,b),ss=p(phi1,a);const tone=0.93+0.085*Math.sin(i*5+j*7);const cc=mulTint(c,tone);this.tri(pp,qq,rr,cc);this.tri(pp,rr,ss,cc)}}}
  ellipseDisc(x,y,z,rx,rz,c,seg=36){for(let i=0;i<seg;i++){const a=i*2*Math.PI/seg,b=(i+1)*2*Math.PI/seg;this.tri([x,y,z],[x+rx*Math.cos(b),y,z+rz*Math.sin(b)],[x+rx*Math.cos(a),y,z+rz*Math.sin(a)],c)}}
  roof(x,y,z,w,d,h,col){const e=.12,xl=x-w/2-e,xr=x+w/2+e,zf=z+d/2+e,zb=z-d/2-e,yt=y+h;const shade=mulTint(color(col),.87);this.quad([xl,y,zf],[xl,y,zb],[x,yt,zb],[x,yt,zf],col);this.quad([x,yt,zf],[x,yt,zb],[xr,y,zb],[xr,y,zf],shade);this.tri([xl,y,zf],[x,yt,zf],[xr,y,zf],col);this.tri([xr,y,zb],[x,yt,zb],[xl,y,zb],shade)
   if(this.architectureDetail){
@@ -449,7 +451,8 @@ function buildHouse(b,x,z,shop=false){const walls=shop?'#ffdcaa':'#fce5b9',roof=
 }
 function buildBench(b,x,z){b.box(x,.58,z,1.9,.22,.65,'#ba8c67');b.box(x,.93,z-.31,1.9,.67,.19,'#ba8c67');for(const q of[-.75,.75]){b.box(x+q,.28,z,0.15,.55,.48,'#7e7661')}}
 let softwareGroundCount=0,softwareTerrainCount=0,softwareSandCount=0,softwareSeaCount=0,softwareOceanCount=0;
-function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.architectureDetail=!battleSession?.active&&useEnhancedGraphics();if(battleSession?.active){softwareOceanCount=softwareSeaCount=softwareSandCount=softwareTerrainCount=softwareGroundCount=0;BATTLE.drawBattleScene(b);return b.toFloat();}
+let staticChunks=[];
+function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.architectureDetail=!battleSession?.active&&useEnhancedGraphics();if(battleSession?.active){staticChunks=[];softwareOceanCount=softwareSeaCount=softwareSandCount=softwareTerrainCount=softwareGroundCount=0;BATTLE.drawBattleScene(b);return b.toFloat();}
  // Water plane, pale sandy shoreline, raised oval island.
  b.box(19,-.67,0,270,.20,240,'#79c5c8');softwareOceanCount=b.vertices.length/9;
  if(visualDetail&&NATURE)for(const shore of shorelines)NATURE.drawShore(b,shore);
@@ -494,7 +497,7 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  SEA.drawStatic(b);
  if(visualDetail)NIGHT_LIGHTS?.drawFixtures(b);
  BATTLE.drawStatic(b);
- return b.toFloat()}
+ const data=b.toFloat();if(!SCENE_OPT){staticChunks=[];return data;}const packed=SCENE_OPT.partition(data,softwareGroundCount);staticChunks=packed.chunks;return packed.data;}
 function buildAvatar(b,x,z,yaw,bob=0,npc=false){
  b.setTransform(x,-.035+bob,z,yaw);
  const tunic=npc?'#e77889':(['#168c70','#d76c48','#8064ba'][state.outfit||0]||'#168c70'),hair=npc?'#99542e':'#392821',face='#ffdbb8',ink='#352b31';
@@ -632,12 +635,17 @@ function buildFishingGeometry(b,now){
   }
 }
 
-function buildDynamic(now,includeRocket=true){const b=new MeshBuilder(!!battleSession?.active);if(!overviewMode&&!walkingSlow&&useEnhancedGraphics())b.detailFocus={x:camFocus.x,z:camFocus.z};if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}let bounce=(Math.sin(now*.011)*.045);if(!railRide.active&&!KART.active())buildAvatar(b,state.x,state.z,playerFacing,bounce,false);buildAvatar(b,1.9,.9,Math.sin(now*.00031)*.65,Math.sin(now*.002)*.02,true);
- // Rounded character surfaces only; keep buildings, rocks and props stylistically low-poly.
+function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBuilder(!!battleSession?.active);if(!overviewMode&&!walkingSlow&&useEnhancedGraphics())b.detailFocus={x:camFocus.x,z:camFocus.z};if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}
+ const lodFor=(x,z,height,important=false)=>SCENE_OPT?.actorDetail(sceneView,x,z,height,important)??1;
+ const drawActor=(x,z,height,important,draw)=>{const tier=lodFor(x,z,height,important);if(tier>0){b.actorLod=tier;draw();b.actorLod=1;}};
+ let bounce=(Math.sin(now*.011)*.045);
+ if(!railRide.active&&!KART.active())drawActor(state.x,state.z,2.5,true,()=>buildAvatar(b,state.x,state.z,playerFacing,bounce,false));
+ drawActor(1.9,.9,2.5,speech.actor==='npc',()=>buildAvatar(b,1.9,.9,Math.sin(now*.00031)*.65,Math.sin(now*.002)*.02,true));
+ // Rendering LOD only: resident paths and collision use the unchanged full simulation.
  b.smoothLighting=visualDetail;b.characterDetail=useEnhancedGraphics();
- MOKO.draw(b,mokoPose,speech.actor==='moko'?Math.atan2(state.x-mokoPose.x,state.z-mokoPose.z):null,now);
- window.KomorebiIslandLife?.drawDynamic(b,now);
- b.smoothLighting=false;b.characterDetail=false;
+ if(mokoPose)drawActor(mokoPose.x,mokoPose.z,2.2,speech.actor==='moko',()=>MOKO.draw(b,mokoPose,speech.actor==='moko'?Math.atan2(state.x-mokoPose.x,state.z-mokoPose.z):null,now));
+ window.KomorebiIslandLife?.drawDynamic(b,now,{lodFor});
+ b.smoothLighting=false;b.characterDetail=false;b.actorLod=1;
  drawAvailableSupplies(b);
  shells.forEach((s,i)=>{if(state.shells.includes(i))return;b.sphere(s.x,.08,s.z,.27,.17,.26,'#fff0d5',5,7);b.sphere(s.x+.12,.20,s.z,.09,.09,.09,'#fae0b3',4,5)});
  farmPlots.forEach((p,i)=>{const f=state.farm[i];if(!f)return;
@@ -757,7 +765,7 @@ function rebuildWorld(){if(!worldBuffer&&!ctx2d)return;const mesh=buildStatic();
 function perspective(fov,aspect,near,far){const t=1/Math.tan(fov/2),o=1/(near-far);return new Float32Array([t/aspect,0,0,0,0,t,0,0,0,0,(far+near)*o,-1,0,0,2*far*near*o,0])}
 function lookAt(eye,center,up){let z=[eye[0]-center[0],eye[1]-center[1],eye[2]-center[2]];let ll=Math.hypot(...z)||1;z=z.map(v=>v/ll);let x=[up[1]*z[2]-up[2]*z[1],up[2]*z[0]-up[0]*z[2],up[0]*z[1]-up[1]*z[0]];ll=Math.hypot(...x)||1;x=x.map(v=>v/ll);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])}
 function bindGeometry(buffer){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);for(const [loc,offset] of[[positionLoc,0],[normalLoc,12],[colorLoc,24]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,36,offset)}}
-function drawSoftware(now,eye,aspect,lighting,centerOverride,sceneMinutes=state.timeMinutes){
+function drawSoftware(now,eye,aspect,lighting,centerOverride,sceneMinutes=state.timeMinutes,sceneView=null){
  if(now-lastSoftwareDraw<(gestures?.isActive?.()?55:83))return;
  lastSoftwareDraw=now;
  const W=canvas.width,H=canvas.height,ctx=ctx2d;
@@ -814,7 +822,9 @@ function drawSoftware(now,eye,aspect,lighting,centerOverride,sceneMinutes=state.
  process(softwareWorld,softwareSeaCount*9,softwareSandCount*9,1,false,true);paint();
  process(softwareWorld,softwareSandCount*9,softwareTerrainCount*9,1,false,true);paint();
  process(softwareWorld,softwareTerrainCount*9,softwareGroundCount*9);paint();canvasNight(1);
- process(softwareWorld,softwareGroundCount*9);process(buildDynamic(now,false));
+ if(staticChunks.length&&SCENE_OPT&&sceneView&&!battleSession?.active){for(const r of SCENE_OPT.visibleRanges(staticChunks,sceneView))process(softwareWorld,r.first*9,(r.first+r.count)*9);}
+ else process(softwareWorld,softwareGroundCount*9);
+ process(buildDynamic(now,false,sceneView));
  const ship=battleSession?.active?[]:buildRocketDynamic(now),alpha=battleSession?.active?0:SPACE.phase(now).opacity;
  if(alpha>0&&ship.length)process(ship,0,ship.length,alpha);
  if(enhancedNight&&lighting.darkness>.35){const lights=getNightMesh();process(lights,0,lights.length,Math.min(1,(lighting.darkness-.35)*3),true);}
@@ -1068,6 +1078,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  }
  viewFov=battleCamera?battleCamera.fov:kartCamera?kartCamera.fov:roomActive?52:(spectator?spectator.fov:industrialOverview?68:travelPoint?56:seaLineOverview?70:overviewMode?54:48);
   updateSpeechPosition(eye,center,aspect,viewFov*Math.PI/180);
+ const sceneView=SCENE_OPT?.createView(lookAt(eye,center,[0,1,0]),viewFov*Math.PI/180,aspect,canvas.clientHeight||canvas.height,{slow:walkingSlow,focus:!overviewMode&&!seaLineOverview&&!industrialOverview?{x:state.x,z:state.z}:null})||null;
  const sceneMinutes=battleSession?.active?13*60+45:festivalShow&&!roomActive?22*60+30:airshowDemo?12*60:(previewLighting??state.timeMinutes);const lighting=DAYLIGHT.paletteAt(sceneMinutes);
   const fireworksIntensity=festivalShow?1:lighting.stars;
   const festivalClock=festivalShow?Math.max(0,now-festivalStartedAt)+1800:now;
@@ -1084,7 +1095,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
    }
   }
  if($('nightSky')?.style)$('nightSky').style.opacity=roomActive?'0':String(lighting.stars);
- if(ctx2d){drawSoftware(festivalClock,eye,aspect,lighting,center,sceneMinutes);paintBattleOverlay(now,battleCamera);requestAnimationFrame(render);return;}
+ if(ctx2d){drawSoftware(festivalClock,eye,aspect,lighting,center,sceneMinutes,sceneView);paintBattleOverlay(now,battleCamera);requestAnimationFrame(render);return;}
  const indoorShade=roomActive?.06:battleSession?.active?.06:lighting.darkness;
  gl.clearColor(roomActive?.86:lighting.top[0],roomActive?.84:lighting.top[1],roomActive?.77:lighting.top[2],1);
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -1121,9 +1132,13 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   gl.uniform1f(uSurface,2);
   gl.drawArrays(gl.TRIANGLES,softwareSeaCount,softwareGroundCount-softwareSeaCount);
   gl.uniform1f(uSurface,0);
-  gl.drawArrays(gl.TRIANGLES,softwareGroundCount,worldVerts-softwareGroundCount);
+  if(staticChunks.length&&SCENE_OPT&&sceneView){for(const r of SCENE_OPT.visibleRanges(staticChunks,sceneView))gl.drawArrays(gl.TRIANGLES,r.first,r.count);}
+  else gl.drawArrays(gl.TRIANGLES,softwareGroundCount,worldVerts-softwareGroundCount);
+ }else if(!roomActive&&!battleSession?.active&&staticChunks.length&&SCENE_OPT&&sceneView){
+  gl.drawArrays(gl.TRIANGLES,0,softwareGroundCount);
+  for(const r of SCENE_OPT.visibleRanges(staticChunks,sceneView))gl.drawArrays(gl.TRIANGLES,r.first,r.count);
  }else gl.drawArrays(gl.TRIANGLES,0,roomActive?indoor.count:worldVerts);
- const d=buildDynamic(now,false);
+ const d=buildDynamic(now,false,sceneView);
  gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);
  bindGeometry(dynamicBuffer);gl.drawArrays(gl.TRIANGLES,0,d.length/9);
  gl.uniform1f(uDetail,0); // Emissive city lights retain their original color.

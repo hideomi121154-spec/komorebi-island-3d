@@ -10,11 +10,19 @@ function create(options={}){
  const budget=Number.isFinite(options.pixelBudget)?options.pixelBudget:4200000;
  let limit=mode==='ultra'?3.6:mode==='balanced'?1.65:mode==='battery'?1:3;
  let last=0,frames=0,sum=0,lastChange=0,interactive=false;
- let revision=0;
+ let revision=0,slowFrames=0,slowTime=0;
  function observe(now){
   if(!Number.isFinite(now))return;
   if(last>0&&mode==='auto'){
    const delta=now-last;
+   // Sustained very slow rendering (including frames over 180ms) must still downshift.
+   // A background resume or a single long frame is not treated as GPU pressure.
+   if(delta>=80&&delta<850){slowFrames++;slowTime+=delta;}
+   else {slowFrames=0;slowTime=0;}
+   if(slowFrames>=6&&slowTime>=1200&&now-lastChange>=1800){
+    const before=limit;limit=clamp(limit-.30,1.65,3);if(limit!==before)revision++;
+    lastChange=now;frames=0;sum=0;slowFrames=0;slowTime=0;
+   }
    // Background tab, debugger pauses and first frame must not downshift quality.
    if(delta>0&&delta<180){frames++;sum+=delta;}
    if(frames>=120&&now-lastChange>=4500){
