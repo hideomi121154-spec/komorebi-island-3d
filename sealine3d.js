@@ -1,4 +1,4 @@
-/* こもれび島 v1.3 — こもれびシーライン & walkable 商業島.
+/* フリーダムアイランド v1.3 — フリーダムシーライン & walkable 商業島.
    Two fully connected procedural islands, independent of external graphics engines. */
 (()=>{
 'use strict';
@@ -7,7 +7,7 @@ const CENTER={x:52.0,z:-4.2}, RADII={x:20.8,z:16.4}; // ~2.85x city land
 const dx=B.x-A.x,dz=B.z-A.z,run=Math.hypot(dx,dz),ux=dx/run,uz=dz/run,px=-uz,pz=ux;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const stations=[
- {id:'seaStationHome',x:17.4,z:2.85,r:1.65,icon:'🚉',name:'こもれび駅',island:'home'},
+ {id:'seaStationHome',x:17.4,z:2.85,r:1.65,icon:'🚉',name:'フリーダム駅',island:'home'},
  {id:'seaStationCity',x:44.4,z:-1.25,r:1.9,icon:'🚉',name:'みなと駅',island:'commerce'}
 ];
 const places=[
