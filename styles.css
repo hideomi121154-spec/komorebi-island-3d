@@ -431,5 +431,34 @@
 #app .island-menu .island-menu-grid #battleBtn{background:#fff0d4;color:#795433}
 #app .island-menu .festival-controls{display:contents;position:static;pointer-events:auto}
 #app .island-menu #redevelopmentHud{position:static;inset:auto;transform:none;width:100%;height:auto;min-height:43px;padding:8px;border:1px solid #d7e4d8;border-radius:10px;background:#edf5e9;box-shadow:none;touch-action:pan-y}
-#app.indoors .island-menu,#app.train-riding .island-menu,#app.kart-racing .island-menu,#app.battling .island-menu,#app:has(.bottom-ui.fishing-mode) .island-menu{display:none!important}
+#app.train-riding .island-menu,#app.kart-racing .island-menu,#app.battling .island-menu,#app:has(.bottom-ui.fishing-mode) .island-menu{display:none!important}
 @media(max-height:700px){#app .island-menu{top:calc(env(safe-area-inset-top) + 144px)}#islandMenuPanel{max-height:min(51dvh,calc(100dvh - 216px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}}
+
+/* Minimal exploration HUD. Keep original controls and save bindings intact. */
+#app .top-hud{top:calc(env(safe-area-inset-top) + 9px);left:12px;right:12px;gap:5px;align-items:flex-start}
+#app .brand{gap:0;min-width:0;text-shadow:0 1px 4px #102a36a0}
+#app .brand-leaf,#app .brand small{display:none}
+#app .brand strong{font-size:clamp(12px,3.6vw,17px);letter-spacing:.045em}
+#app .brand em{font-size:inherit;padding:0;background:none;color:inherit}
+#app .clock-pill{margin-top:3px;min-height:0;padding:2px 6px;font-size:11px;border:0;box-shadow:none;background:#16324465;color:#fff9eb}
+#app .top-right{flex-wrap:nowrap;gap:4px}
+#app .top-right .pill{font-size:11px;padding:4px 7px;background:#fffdf1b8;box-shadow:none;border-color:#fff6}
+#app .island-menu{top:calc(env(safe-area-inset-top) + 49px);right:12px}
+#app .island-menu #islandMenuToggle{min-width:0;width:44px;height:44px;padding:0;border-radius:13px;background:#17384d82;color:#fff;border:1px solid #ffffff65;box-shadow:none;font-size:23px}
+#app .island-menu #islandMenuPanel{max-height:min(73dvh,calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+#app .island-menu #statusBar,#app .island-menu #islandNamePill{position:static;inset:auto;transform:none;max-width:none;width:100%;font-size:11px;box-shadow:none;background:#edf5e9;border:0;border-radius:8px;padding:7px;margin:4px 0;gap:5px}
+#app .island-menu #statusBar{display:flex;flex-wrap:wrap;justify-content:space-between}
+#app.indoors .island-menu{display:flex!important}
+#app.indoors .island-menu-outdoor,#app.indoors .island-menu #islandNamePill{display:none!important}
+#app .bottom-ui{padding:0 14px;bottom:calc(env(safe-area-inset-bottom) + 12px);align-items:flex-end}
+#app .bottom-ui .dpad{width:132px;height:132px;min-width:132px;min-height:132px;gap:2px}
+#app .bottom-ui .dpad button{border-radius:50%;background:#17384d70;color:#fff;border:1px solid #ffffff65;box-shadow:none;font-size:17px;text-shadow:0 1px 3px #102332}
+#app .bottom-ui .dpad .center{background:#17384d90;color:#fff1c8}
+#app .bottom-ui .dpad button.pressed{background:#d5edbfb8;color:#264638}
+#app .bottom-ui:not(.fishing-mode) .actions{width:min(36vw,154px);align-items:flex-end;gap:4px}
+#app .bottom-ui:not(.fishing-mode) .hint{font-size:10px;padding:4px 6px;max-width:154px;max-height:34px;background:#16324482;color:#fff;box-shadow:none;border-radius:9px;line-height:1.25}
+#app .bottom-ui:not(.fishing-mode) .act-main{width:74px;height:74px;min-height:74px;border-radius:50%;background:#eac477c9;color:#49371f;border:1px solid #fff0c7a0;box-shadow:none;font-size:12px;padding:5px;line-height:1.2;overflow-wrap:anywhere}
+#app .space-launch-hud{top:calc(env(safe-area-inset-top) + 66px);min-width:0;max-width:70vw;background:#17384d80;color:#fff2d1;border:0;box-shadow:none;font-size:12px;padding:6px 10px}
+#app.cinematic-view .bottom-ui{display:none!important}
+#app.cinematic-view .top-hud{opacity:.68}
+@media(max-height:450px){#app .bottom-ui .dpad{width:117px;height:117px;min-width:117px;min-height:117px}#app .bottom-ui:not(.fishing-mode) .act-main{width:62px;height:62px;min-height:62px}}
