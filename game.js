@@ -28,6 +28,9 @@ const REDEVELOPMENT=window.KomorebiRedevelopment;
 if(!REDEVELOPMENT)throw Error('redevelopment3d.js is required');
 const SEA=window.KomorebiSeaLine;
 if(!SEA)throw Error('sealine3d.js is required');
+const NIGHT_LIGHTS=window.KomorebiNightLights||null;
+const nightSources=NIGHT_LIGHTS?.sources(SEA.A,SEA.B)||[];
+let nightRenderer=null;
 const LAUNCH_AUDIO=window.KomorebiLaunchAudio||null;
 const BATTLEFX=window.KomorebiBattleEffects||null;
 const BATTLE_AUDIO=window.KomorebiBattleAudio||null;
@@ -464,6 +467,7 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  KART.drawStatic(b);
  REDEVELOPMENT.drawStatic(b,state.redevelopmentProgress);
  SEA.drawStatic(b);
+ if(visualDetail)NIGHT_LIGHTS?.drawFixtures(b);
  BATTLE.drawStatic(b);
  return b.toFloat()}
 function buildAvatar(b,x,z,yaw,bob=0,npc=false){
@@ -633,7 +637,7 @@ function buildDynamic(now,includeRocket=true){const b=new MeshBuilder(!!battleSe
  return b.toFloat()}
 
 // Dedicated emissive geometry pass: cached static lights, no per-frame city mesh rebuild.
-let cityNightBuffer=null,cityNightCount=0;
+let cityNightBuffer=null,cityNightCount=0,cityNightData=null;
 function buildCityNightLights(){
  const b=new MeshBuilder();
  for(const x of [-6,6]){const w=x===6?4.4:3.7,d=x===6?3.45:3.4;for(const off of [-w*.33,w*.33])b.box(x+off,1.20,-5+d/2+.19,.44,.43,.025,'#ffe0a0');}
@@ -644,11 +648,13 @@ function buildCityNightLights(){
  for(let row=0;row<6;row++)for(let i=0;i<4;i++){if((row+i)%3===0)continue;b.box(58.3-1.08+i*.72,1.35+row*1.85,-8.2+1.71,.61,1.31,.025,'#bce8ff');}
  for(const [x,z] of [[46.4,-.3],[50,-.5],[56.2,1.6],[60.3,-3.7]])b.sphere(x,2.49,z,.19,.20,.19,'#ffe6a5',5,6);
  const A=SEA.A,B=SEA.B;if(A&&B)for(let i=1;i<16;i++){const t=i/16,x=A.x+(B.x-A.x)*t,z=A.z+(B.z-A.z)*t;b.sphere(x,2.05,z,.10,.10,.10,'#ffd58b',4,5);}
+ if(visualDetail)NIGHT_LIGHTS?.drawEmissive(b);
  return b.toFloat();
 }
+function getNightMesh(){return cityNightData||(cityNightData=buildCityNightLights());}
 function drawCityNightLights(now,shade){
  if(shade<.35||indoor.room||battleSession?.active)return;
- if(!cityNightBuffer){const data=buildCityNightLights();cityNightBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cityNightBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);cityNightCount=data.length/9;}
+ if(!cityNightBuffer){const data=getNightMesh();cityNightBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cityNightBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);cityNightCount=data.length/9;}
  gl.uniform1f(uLight,0);
  gl.uniform1f(uOpacity,Math.min(1,(shade-.35)*3));
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -705,12 +711,13 @@ void main(){
  }
  vec3 c=mix(base,uFog,fogAmount);
  if(uBattleLook>0.5){vec3 battleBase=vColor;if(vWorld.y<0.025&&vNormal.y>0.7){float n=fieldNoise(vWorld.xz*8.0)*0.65+fieldNoise(vWorld.xz*1.5)*0.35;battleBase*=0.89+0.22*n;}float haze=smoothstep(9.5,31.0,vDepth)*0.52;c=mix(battleBase,uFog,haze);}
- vec3 night=mix(c,c*vec3(0.22,0.34,0.58),clamp(uBrightness,0.0,1.0));
+ vec3 nightTint=mix(vec3(0.22,0.34,0.58),vec3(0.29,0.41,0.65),uDetail);
+ vec3 night=mix(c,c*nightTint,clamp(uBrightness,0.0,1.0));
  gl_FragColor=vec4(clamp(night+uFestivalTint*uFestivalGlow,0.0,1.0),uOpacity);
 }`;
 function makeShader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error('Shader error: '+gl.getShaderInfoLog(s));return s}
 const classicFragmentShader=`precision mediump float;varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;uniform mediump float uBattleLook;uniform vec3 uFog;uniform float uBrightness;uniform vec3 uFestivalTint;uniform float uFestivalGlow;uniform float uOpacity;float grain(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*4375.0);}float fieldNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1.0,0.0)),f.x),mix(grain(i+vec2(0.0,1.0)),grain(i+vec2(1.0,1.0)),f.x),f.y);}void main(){float distanceFog=smoothstep(42.0,145.0,vDepth);float fogAmount=distanceFog*0.22;vec3 c=mix(vColor,uFog,fogAmount);if(uBattleLook>0.5){vec3 base=vColor;if(vWorld.y<0.025&&vNormal.y>0.7){float n=fieldNoise(vWorld.xz*8.0)*0.65+fieldNoise(vWorld.xz*1.5)*0.35;base*=0.89+0.22*n;}float haze=smoothstep(9.5,31.0,vDepth)*0.52;c=mix(base,uFog,haze);}vec3 night=mix(c,c*vec3(0.22,0.34,0.58),clamp(uBrightness,0.0,1.0));gl_FragColor=vec4(clamp(night+uFestivalTint*uFestivalGlow,0.0,1.0),uOpacity);}`;
-function initializeGL(){gl=canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:false})||canvas.getContext('experimental-webgl',{alpha:false,antialias:true});if(!gl){ctx2d=canvas.getContext('2d',{alpha:false});if(!ctx2d)throw Error('描画機能が利用できません');softwareWorld=buildStatic();return;}prog=gl.createProgram();gl.attachShader(prog,makeShader(gl.VERTEX_SHADER,vShader));try{gl.attachShader(prog,makeShader(gl.FRAGMENT_SHADER,fShader));}catch(error){console.warn('Enhanced island shader unavailable; using classic graphics',error);enhancedShaderAvailable=false;gl.attachShader(prog,makeShader(gl.FRAGMENT_SHADER,classicFragmentShader));}gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error('WebGL setup failed: '+gl.getProgramInfoLog(prog));gl.useProgram(prog);positionLoc=gl.getAttribLocation(prog,'aPos');normalLoc=gl.getAttribLocation(prog,'aNormal');colorLoc=gl.getAttribLocation(prog,'aColor');uView=gl.getUniformLocation(prog,'uView');uProj=gl.getUniformLocation(prog,'uProjection');uFog=gl.getUniformLocation(prog,'uFog');uLight=gl.getUniformLocation(prog,'uBrightness');uFestivalTint=gl.getUniformLocation(prog,'uFestivalTint');uFestivalGlow=gl.getUniformLocation(prog,'uFestivalGlow');uOpacity=gl.getUniformLocation(prog,'uOpacity');uBattleLook=gl.getUniformLocation(prog,'uBattleLook');uDetail=gl.getUniformLocation(prog,'uDetail');uSurface=gl.getUniformLocation(prog,'uSurface');uSceneTime=gl.getUniformLocation(prog,'uSceneTime');uEye=gl.getUniformLocation(prog,'uEye');uSkyTint=gl.getUniformLocation(prog,'uSkyTint');uActors=gl.getUniformLocation(prog,'uActors');worldBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();rocketBuffer=gl.createBuffer();gl.uniform1f(uOpacity,1);const world=buildStatic();gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);gl.bufferData(gl.ARRAY_BUFFER,world,gl.STATIC_DRAW);worldVerts=world.length/9;gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(.70,.87,.90,1);if(FESTIVAL){try{festivalRenderer=FESTIVAL.createRenderer(gl);worldFestivalRenderer=FESTIVAL.createWorldRenderer(gl)}catch(error){console.warn('Night festival graphics unavailable:',error);festivalRenderer=null}}if(SKY){try{skyRenderer=SKY.createRenderer(gl)}catch(error){console.warn('Sky gradient unavailable:',error);skyRenderer=null}}}
+function initializeGL(){gl=canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:false})||canvas.getContext('experimental-webgl',{alpha:false,antialias:true});if(!gl){ctx2d=canvas.getContext('2d',{alpha:false});if(!ctx2d)throw Error('描画機能が利用できません');softwareWorld=buildStatic();return;}prog=gl.createProgram();gl.attachShader(prog,makeShader(gl.VERTEX_SHADER,vShader));try{gl.attachShader(prog,makeShader(gl.FRAGMENT_SHADER,fShader));}catch(error){console.warn('Enhanced island shader unavailable; using classic graphics',error);enhancedShaderAvailable=false;gl.attachShader(prog,makeShader(gl.FRAGMENT_SHADER,classicFragmentShader));}gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error('WebGL setup failed: '+gl.getProgramInfoLog(prog));gl.useProgram(prog);positionLoc=gl.getAttribLocation(prog,'aPos');normalLoc=gl.getAttribLocation(prog,'aNormal');colorLoc=gl.getAttribLocation(prog,'aColor');uView=gl.getUniformLocation(prog,'uView');uProj=gl.getUniformLocation(prog,'uProjection');uFog=gl.getUniformLocation(prog,'uFog');uLight=gl.getUniformLocation(prog,'uBrightness');uFestivalTint=gl.getUniformLocation(prog,'uFestivalTint');uFestivalGlow=gl.getUniformLocation(prog,'uFestivalGlow');uOpacity=gl.getUniformLocation(prog,'uOpacity');uBattleLook=gl.getUniformLocation(prog,'uBattleLook');uDetail=gl.getUniformLocation(prog,'uDetail');uSurface=gl.getUniformLocation(prog,'uSurface');uSceneTime=gl.getUniformLocation(prog,'uSceneTime');uEye=gl.getUniformLocation(prog,'uEye');uSkyTint=gl.getUniformLocation(prog,'uSkyTint');uActors=gl.getUniformLocation(prog,'uActors');worldBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();rocketBuffer=gl.createBuffer();gl.uniform1f(uOpacity,1);const world=buildStatic();gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);gl.bufferData(gl.ARRAY_BUFFER,world,gl.STATIC_DRAW);worldVerts=world.length/9;gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(.70,.87,.90,1);if(FESTIVAL){try{festivalRenderer=FESTIVAL.createRenderer(gl);worldFestivalRenderer=FESTIVAL.createWorldRenderer(gl)}catch(error){console.warn('Night festival graphics unavailable:',error);festivalRenderer=null}}if(SKY){try{skyRenderer=SKY.createRenderer(gl)}catch(error){console.warn('Sky gradient unavailable:',error);skyRenderer=null}}if(NIGHT_LIGHTS&&visualDetail){try{nightRenderer=NIGHT_LIGHTS.createRenderer(gl,nightSources)}catch(error){console.warn('Night lighting unavailable:',error);nightRenderer=null}}}
 function rebuildWorld(){if(!worldBuffer&&!ctx2d)return;const mesh=buildStatic();if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);worldVerts=mesh.length/9}else softwareWorld=mesh;}
 function perspective(fov,aspect,near,far){const t=1/Math.tan(fov/2),o=1/(near-far);return new Float32Array([t/aspect,0,0,0,0,t,0,0,0,0,(far+near)*o,-1,0,0,2*far*near*o,0])}
 function lookAt(eye,center,up){let z=[eye[0]-center[0],eye[1]-center[1],eye[2]-center[2]];let ll=Math.hypot(...z)||1;z=z.map(v=>v/ll);let x=[up[1]*z[2]-up[2]*z[1],up[2]*z[0]-up[0]*z[2],up[0]*z[1]-up[1]*z[0]];ll=Math.hypot(...x)||1;x=x.map(v=>v/ll);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])}
@@ -726,7 +733,15 @@ function drawSoftware(now,eye,aspect,lighting,centerOverride){
  const perspectiveX=1/Math.tan(viewFov*.5*Math.PI/180)/aspect;
  const perspectiveY=1/Math.tan(viewFov*.5*Math.PI/180);
  const triangles=[];
- function process(data,start=0,end=data.length,opacity=1){for(let i=start;i<end;i+=27){
+ const enhancedNight=visualDetail&&!indoor.room&&!battleSession?.active&&NIGHT_LIGHTS&&useEnhancedGraphics();
+ const project=(x,y,z)=>{
+  const vx=view[0]*x+view[4]*y+view[8]*z+view[12],vy=view[1]*x+view[5]*y+view[9]*z+view[13],vz=view[2]*x+view[6]*y+view[10]*z+view[14];
+  if(vz>=-.2)return null;
+  return {x:(vx/-vz*perspectiveX*.5+.5)*W,y:(-vy/-vz*perspectiveY*.5+.5)*H,scale:perspectiveY*H*.5/-vz};
+ };
+ const canvasNight=(kind)=>{if(enhancedNight)NIGHT_LIGHTS.drawCanvas(ctx,nightSources,project,lighting.darkness,kind,reducedMotion?0:now*.001)};
+ const ambient=enhancedNight?[.70,.57,.36]:[.78,.64,.43];
+ function process(data,start=0,end=data.length,opacity=1,emissive=false){for(let i=start;i<end;i+=27){
   let tri=[],depth=0,skip=false;
   for(let j=0;j<3;j++){
    let k=i+j*9,x=data[k],y=data[k+1],z=data[k+2];
@@ -739,22 +754,23 @@ function drawSoftware(now,eye,aspect,lighting,centerOverride){
   const minx=Math.min(tri[0],tri[2],tri[4]),maxx=Math.max(tri[0],tri[2],tri[4]),miny=Math.min(tri[1],tri[3],tri[5]),maxy=Math.max(tri[1],tri[3],tri[5]);
   if(minx>W+3||maxx< -3||miny>H+3||maxy< -3)continue;
   const nx=data[i+3],ny=data[i+4],nz=data[i+5],lit=.76+.25*Math.max(0,(nx*.5+ny*.92+nz*.45)/1.145);
-  const dark=indoor.room?.07:lighting.darkness;
-   let rgb=[Math.round(clamp(data[i+6]*lit*255*(1-.78*dark),0,255)),Math.round(clamp(data[i+7]*lit*255*(1-.64*dark),0,255)),Math.round(clamp(data[i+8]*lit*255*(1-.43*dark),0,255))];
+  const dark=emissive?0:indoor.room?.07:lighting.darkness;
+   let rgb=[Math.round(clamp(data[i+6]*(emissive?1:lit)*255*(1-ambient[0]*dark),0,255)),Math.round(clamp(data[i+7]*(emissive?1:lit)*255*(1-ambient[1]*dark),0,255)),Math.round(clamp(data[i+8]*(emissive?1:lit)*255*(1-ambient[2]*dark),0,255))];
   triangles.push({depth:depth/3,tri,c:'rgb('+rgb.join(',')+')',opacity});
  }}
  const paint=()=>{triangles.sort((a,b)=>b.depth-a.depth);for(let v of triangles){const t=v.tri;ctx.beginPath();ctx.moveTo(t[0],t[1]);ctx.lineTo(t[2],t[3]);ctx.lineTo(t[4],t[5]);ctx.closePath();ctx.fillStyle=v.c;ctx.globalAlpha=v.opacity;ctx.fill();}ctx.globalAlpha=1;triangles.length=0};
  // Same 3D projection for indoor scenes when WebGL is unavailable.
  if(indoor.room){process(indoor.mesh,0,indoor.floor*9);paint();process(indoor.mesh,indoor.floor*9);process(buildDynamic(now));paint();return}
  // Terrain is always behind objects: avoids the painter's-algorithm wedge artifact.
- process(softwareWorld,0,softwareSeaCount*9);paint();
+ process(softwareWorld,0,softwareSeaCount*9);paint();canvasNight(2);
  process(softwareWorld,softwareSeaCount*9,softwareSandCount*9);paint();
  process(softwareWorld,softwareSandCount*9,softwareTerrainCount*9);paint();
- process(softwareWorld,softwareTerrainCount*9,softwareGroundCount*9);paint();
+ process(softwareWorld,softwareTerrainCount*9,softwareGroundCount*9);paint();canvasNight(1);
  process(softwareWorld,softwareGroundCount*9);process(buildDynamic(now,false));
  const ship=battleSession?.active?[]:buildRocketDynamic(now),alpha=battleSession?.active?0:SPACE.phase(now).opacity;
  if(alpha>0&&ship.length)process(ship,0,ship.length,alpha);
- paint();
+ if(enhancedNight&&lighting.darkness>.35){const lights=getNightMesh();process(lights,0,lights.length,Math.min(1,(lighting.darkness-.35)*3),true);}
+ paint();canvasNight(0);
 }
 function resize(){const cssW=Math.max(1,canvas.clientWidth||window.innerWidth||360),cssH=Math.max(1,canvas.clientHeight||window.innerHeight||720);const dpr=ctx2d?1:(renderQuality?renderQuality.ratio(cssW,cssH,window.devicePixelRatio||1):Math.min(window.devicePixelRatio||1,1.7));const width=Math.floor(cssW*dpr),height=Math.floor(cssH*dpr);if(canvas.width!==width||canvas.height!==height){canvas.width=Math.max(1,width);canvas.height=Math.max(1,height)}if(gl)gl.viewport(0,0,canvas.width,canvas.height)}
 let playerFacing=Math.PI,previous=0,npcGiftToday=false,gestures=null;
@@ -833,6 +849,7 @@ function walkingObstacles(now){
   ...resourceSpots.map(p=>({x:p.x,z:p.z,w:p.type==='fruit'?1.12:1.45,d:p.type==='fruit'?.9:1.05})),
   {x:-6.25,z:-8.08,w:4.3,d:.13},{x:5.7,z:-7.99,w:4.3,d:.13},
   {x:6.6,z:7.65,w:5.65,d:.14}];
+ if(visualDetail&&NIGHT_LIGHTS)for(const [x,z] of NIGHT_LIGHTS.homeLamps)circles.push({x,z,r:.14});
  const arena=BATTLE.obstacles?.(now);
  if(arena){circles.push(...arena.circles);boxes.push(...arena.boxes)}
  const life=window.KomorebiIslandLife;
@@ -1026,6 +1043,10 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
    gl.drawArrays(gl.TRIANGLES,0,ship.length/9);
    gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(uOpacity,1);
   }
+ }
+ if(enhanced&&nightRenderer&&indoorShade>.30){
+  nightRenderer.draw(lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),indoorShade,reducedMotion?0:(now*.001)%(20*Math.PI));
+  gl.useProgram(prog);
  }
  if(!roomActive&&!battleSession?.active&&worldFestivalRenderer){const launchOrigin=state.currentIsland==='commerce'?[52,-4]:[11,-5];worldFestivalRenderer.draw(festivalClock,fireworksIntensity,launchOrigin,lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),canvas.width/Math.max(1,canvas.clientWidth||1),reducedMotion)}
  paintBattleOverlay(now,battleCamera);
