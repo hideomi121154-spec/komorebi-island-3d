@@ -1,4 +1,4 @@
-/* こもれび島 3D — 自動車産業地区: 工場→ヤード→自動車運搬船 */
+/* FREEDOM ISLAND — 自動車産業地区: 工場→ヤード→自動車運搬船 */
 (()=>{
 'use strict';
 const E=window.KomorebiExpansion,S=window.KomorebiSeaLine;
@@ -8,7 +8,7 @@ const factory={x:21,z:27,w:15,d:11};
 const dock={x:48,z:29.5};
 const ship={x:69,z:29.5,length:32,beam:11};
 const places=[
- {id:'industrialFactory',x:29.4,z:20.5,r:3.4,icon:'🏭',name:'こもれび自動車工場'},
+ {id:'industrialFactory',x:29.4,z:20.5,r:3.4,icon:'🏭',name:'フリーダム自動車工場'},
  {id:'industrialPort',x:45.4,z:23.2,r:3.7,icon:'🚢',name:'完成車輸出港'}
 ];
 const route=[
