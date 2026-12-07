@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#e1f6e6">
   <meta name="description" content="FREEDOM ISLAND — 島で歩く、集める、育てる。オリジナルの小さな生活ゲーム。">
   <title>FREEDOM ISLAND | 自由に生きる、もうひとつの世界。</title>
-  <link rel="stylesheet" href="styles.css?v=20261205-forestbattle7">
+  <link rel="stylesheet" href="styles.css?v=20261207-foldmenu1">
 </head>
 <body>
 <div id="app">
@@ -25,11 +25,19 @@
   </div>
   <div id="statusBar"><span id="missionShort">🍎 果物を3個集めよう</span><span id="saveStatus">● セーブ済</span></div>
   <div id="islandNamePill" class="island-name-pill">🌿 フリーダムアイランド</div>
-  <button type="button" id="battleBtn" class="island-battle-entry" aria-label="島のオリジナルモンスターバトルを始める">⚔️ バトル</button>
-  <button type="button" id="airshowBtn" class="airshow-entry" aria-label="6機編隊の航空ショーを開始する" title="昼の6機編隊航空ショー" hidden>✈️ 航空ショー</button>
   <div id="airshowHud" class="airshow-hud" role="status" aria-live="off" hidden>✈️ 6機編隊が島の上空を通過中！</div>
-  <div class="edge-buttons"><button id="rotateLeft" aria-label="カメラを左回転">↶</button><button id="rotateRight" aria-label="カメラを右回転">↷</button><button id="islandMapBtn" aria-label="拡張された島の地図を開く" title="島マップ">🗺</button><button id="redevelopmentViewBtn" class="active" aria-label="島の再開発を見渡す・通常カメラに戻す" title="再開発を見渡す">🏗️</button><button id="seaLineBtn" aria-label="フリーダムシーラインの路線図・駅へ移動" title="海上列車と商業島">🚆</button><button id="spaceportBtn" aria-label="フリーダム宇宙港のロケット発射台へ" title="ロケット発射台">🚀</button><button id="industryBtn" aria-label="自動車工場と完成車輸出港へ" title="自動車産業地区">🏭</button><button id="kartBtn" aria-label="フリーダムサーキットでカートレース" title="カートレース場">🏎️</button><a class="dimension-link" id="dimensionGateBtn" href="./dimension-hub.html" aria-label="3Dと2Dの異世界ひろばへ" title="3Dと2Dの世界・交流ひろば">🌈</a></div>
-  <button id="redevelopmentHud" class="redevelopment-status" aria-label="島の再開発 32%・詳細を開く" type="button"><span class="redevelopment-top"><strong id="redevelopmentLabel">🏗️ 島の再開発中 · 基礎・低層階を建設中</strong><strong id="redevelopmentPercent">32%</strong></span><span class="redevelopment-track"><span id="redevelopmentFill" class="redevelopment-fill" style="width:32%"></span></span></button>
+  <div class="edge-buttons island-menu" id="islandMenu">
+    <button id="islandMenuToggle" type="button" aria-controls="islandMenuPanel" aria-expanded="false" aria-label="島のメニューを開く">☰ <span>メニュー</span></button>
+    <section id="islandMenuPanel" aria-label="島のメニュー" hidden>
+      <div class="island-menu-heading">島のメニュー <small>選ぶと閉じます</small></div>
+      <div class="island-menu-section">視点・移動・施設</div>
+      <div class="island-menu-grid"><button id="rotateLeft" data-menu-label="左回転" aria-label="カメラを左回転">↶</button><button id="rotateRight" data-menu-label="右回転" aria-label="カメラを右回転">↷</button><button id="islandMapBtn" data-menu-label="島マップ" aria-label="拡張された島の地図を開く" title="島マップ">🗺</button><button id="redevelopmentViewBtn" data-menu-label="全体視点" class="active" aria-label="島の再開発を見渡す・通常カメラに戻す" title="再開発を見渡す">🏗️</button><button id="seaLineBtn" data-menu-label="海上列車" aria-label="フリーダムシーラインの路線図・駅へ移動" title="海上列車と商業島">🚆</button><button id="spaceportBtn" data-menu-label="宇宙港" aria-label="フリーダム宇宙港のロケット発射台へ" title="ロケット発射台">🚀</button><button id="industryBtn" data-menu-label="工場" aria-label="自動車工場と完成車輸出港へ" title="自動車産業地区">🏭</button><button id="kartBtn" data-menu-label="カート" aria-label="フリーダムサーキットでカートレース" title="カートレース場">🏎️</button><a class="dimension-link" id="dimensionGateBtn" data-menu-label="異世界" href="./dimension-hub.html" aria-label="3Dと2Dの異世界ひろばへ" title="3Dと2Dの世界・交流ひろば">🌈</a></div>
+      <div class="island-menu-section">遊び・イベント</div>
+      <div class="island-menu-grid"><button type="button" id="battleBtn" class="island-battle-entry" aria-label="島のオリジナルモンスターバトルを始める">⚔️ バトル</button><button type="button" id="airshowBtn" class="airshow-entry" aria-label="6機編隊の航空ショーを開始する" title="昼の6機編隊航空ショー" hidden>✈️ 航空ショー</button><div class="festival-controls" aria-label="花火カメラ操作"><button type="button" id="festivalViewBtn">🎆 花火を見る</button><button type="button" id="fireworksOverheadBtn">🛰️ 真上から見る</button></div></div>
+      <div class="island-menu-section">島の発展</div>
+      <button id="redevelopmentHud" class="redevelopment-status" aria-label="島の再開発 32%・詳細を開く" type="button"><span class="redevelopment-top"><strong id="redevelopmentLabel">🏗️ 島の再開発中 · 基礎・低層階を建設中</strong><strong id="redevelopmentPercent">32%</strong></span><span class="redevelopment-track"><span id="redevelopmentFill" class="redevelopment-fill" style="width:32%"></span></span></button>
+    </section>
+  </div>
   <div id="spaceHud" class="space-launch-hud" role="status" aria-live="polite" hidden></div>
   <div id="trainHud" class="sea-train-hud" hidden><span id="trainHudText">🚆 フリーダムシーラインで移動中…</span><span class="sea-train-progress" aria-hidden="true"><span></span></span></div>
   <div id="kartHud" class="kart-hud" hidden aria-label="フリーダム群島グランプリのレース画面">
@@ -63,14 +71,13 @@
     <button id="battleEndBtn" class="battle-end" type="button" hidden>🏝️ 島の散策に戻る</button>
   </section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div class="festival-controls" aria-label="花火カメラ操作"><button type="button" id="festivalViewBtn">🎆 花火を見る</button><button type="button" id="fireworksOverheadBtn">🛰️ 真上から見る</button></div>
   <div class="bottom-ui">
     <div class="dpad" aria-label="移動コントローラー"><button class="up" data-dir="up" aria-label="前に移動">▲</button><button class="left" data-dir="left" aria-label="左に移動">◀</button><button class="center" id="cameraReset" aria-label="カメラを戻す">⌂</button><button class="right" data-dir="right" aria-label="右に移動">▶</button><button class="down" data-dir="down" aria-label="後ろに移動">▼</button></div>
     <div class="actions"><div class="hint" id="interactHint">あたりを探検しよう！</div><button class="act-main" id="actionBtn">✨ 調べる</button><div class="small-actions"><button id="bagBtn">🎒 持ち物</button><button id="questBtn">📋 おねがい</button><button id="nextDayBtn">💾 セーブ</button></div></div>
   </div>
   <div id="loadingBanner">島の準備をしています…</div>
   <div class="overlay" id="panelOverlay" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"><div class="panel-head"><h2 id="panelTitle">持ち物</h2><button id="panelClose" aria-label="閉じる">✕</button></div><div id="panelContent"></div></section></div>
-  <div class="overlay" id="welcomeOverlay" hidden><section class="panel welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"><div class="welcome-icon">🏝️</div><h2 id="welcomeTitle">フリーダムアイランドへようこそ！</h2><p>ここは、あなただけの小さな島。かごから果物を受け取り、お店で売ったり、野菜を育てたり。ゆっくり暮らしてみましょう。</p><div class="tips"><strong>操作方法</strong><span>🎮 左下の矢印で移動</span><span>✨ 近くに寄って「調べる」</span><span>↶ ↷ でカメラを回転</span><span>🚆 右の列車ボタンで商業島へ！</span><span>🌈 異世界ひろばで2D・3Dを探検</span></div><button class="primary" id="startBtn">島の暮らしをはじめる →</button></section></div>
+  <div class="overlay" id="welcomeOverlay" hidden><section class="panel welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"><div class="welcome-icon">🏝️</div><h2 id="welcomeTitle">フリーダムアイランドへようこそ！</h2><p>ここは、あなただけの小さな島。かごから果物を受け取り、お店で売ったり、野菜を育てたり。ゆっくり暮らしてみましょう。</p><div class="tips"><strong>操作方法</strong><span>🎮 左下の矢印で移動</span><span>✨ 近くに寄って「調べる」</span><span>☰ メニューからカメラを回転</span><span>🚆 メニューの海上列車で商業島へ！</span><span>🌈 異世界ひろばで2D・3Dを探検</span></div><button class="primary" id="startBtn">島の暮らしをはじめる →</button></section></div>
 
 
   <div id="fishHud" class="fish-hud" data-stage="ready" hidden>
@@ -117,5 +124,16 @@
 <script src="battle-audio.js?v=20261205-forestbattle7" defer></script>
 <script src="island-life3d.js?v=20261119-life2" defer></script>
 <script src="game.js?v=20261207-freedom1" defer></script>
+<script>
+(()=>{const root=document.getElementById('islandMenu'),toggle=document.getElementById('islandMenuToggle'),panel=document.getElementById('islandMenuPanel'),app=document.getElementById('app');
+const setOpen=(open)=>{panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'島のメニューを閉じる':'島のメニューを開く');toggle.innerHTML=open?'✕ <span>閉じる</span>':'☰ <span>メニュー</span>';};
+toggle.addEventListener('click',()=>setOpen(panel.hidden));
+panel.addEventListener('click',event=>{const item=event.target.closest('button,a');if(item&&!['rotateLeft','rotateRight'].includes(item.id))setOpen(false);});
+document.addEventListener('pointerdown',event=>{if(!panel.hidden&&!root.contains(event.target))setOpen(false);},true);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){setOpen(false);toggle.focus();}});
+new MutationObserver(()=>{if(['indoors','train-riding','kart-racing','battling'].some(mode=>app.classList.contains(mode)))setOpen(false);}).observe(app,{attributes:true,attributeFilter:['class']});
+setOpen(false);
+})();
+</script>
 </body>
 </html>
