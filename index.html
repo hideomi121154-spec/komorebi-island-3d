@@ -32,7 +32,7 @@
       <div id="statusBar"><span id="missionShort">🍎 果物を3個集めよう</span><span id="saveStatus">● セーブ済</span></div>
       <div class="island-menu-section">持ち物・記録</div>
       <div class="island-menu-grid"><button id="bagBtn">🎒 持ち物</button><button id="questBtn">📋 おねがい</button><button id="nextDayBtn">💾 セーブ</button></div>
-      <div class="island-menu-grid"><button type="button" id="menuCameraReset">⌂ 視点を戻す</button></div>
+      <div class="island-menu-grid"><button type="button" id="menuCameraReset">⌂ 視点を戻す</button><button type="button" id="unstuckBtn">🚶 広場へ戻る</button></div>
       <div class="island-menu-outdoor">
       <div class="island-menu-section">視点・移動・施設</div>
       <div class="island-menu-grid"><button id="rotateLeft" data-menu-label="左回転" aria-label="カメラを左回転">↶</button><button id="rotateRight" data-menu-label="右回転" aria-label="カメラを右回転">↷</button><button id="islandMapBtn" data-menu-label="島マップ" aria-label="拡張された島の地図を開く" title="島マップ">🗺</button><button id="redevelopmentViewBtn" data-menu-label="全体視点" class="active" aria-label="島の再開発を見渡す・通常カメラに戻す" title="再開発を見渡す">🏗️</button><button id="seaLineBtn" data-menu-label="海上列車" aria-label="フリーダムシーラインの路線図・駅へ移動" title="海上列車と商業島">🚆</button><button id="spaceportBtn" data-menu-label="宇宙港" aria-label="フリーダム宇宙港のロケット発射台へ" title="ロケット発射台">🚀</button><button id="industryBtn" data-menu-label="工場" aria-label="自動車工場と完成車輸出港へ" title="自動車産業地区">🏭</button><button id="kartBtn" data-menu-label="カート" aria-label="フリーダムサーキットでカートレース" title="カートレース場">🏎️</button><a class="dimension-link" id="dimensionGateBtn" data-menu-label="異世界" href="./dimension-hub.html" aria-label="3Dと2Dの異世界ひろばへ" title="3Dと2Dの世界・交流ひろば">🌈</a></div>
@@ -130,7 +130,7 @@
 <script src="island-life3d.js?v=20261119-life2" defer></script>
 <script src="night-lighting.js?v=20261207-night1" defer></script>
 <script src="natural-scenery.js?v=20261207-nature1" defer></script>
-<script src="game.js?v=20261207-visual6" defer></script>
+<script src="game.js?v=20261207-walkfix1" defer></script>
 <script>
 (()=>{const root=document.getElementById('islandMenu'),toggle=document.getElementById('islandMenuToggle'),panel=document.getElementById('islandMenuPanel'),app=document.getElementById('app');
 const setOpen=(open)=>{panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'島のメニューを閉じる':'島のメニューを開く');toggle.innerHTML=open?'✕':'☰';};

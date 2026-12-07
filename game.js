@@ -55,6 +55,23 @@ function readSave(){try{const p=JSON.parse(localStorage.getItem(KEY)||'null');if
 function structuredCloneSafe(v){return JSON.parse(JSON.stringify(v))}
 let state=readSave();
 const input={up:false,down:false,left:false,right:false};
+let pendingWalkDirection=null,walkingSlow=false;
+function pressWalkDirection(dir){
+ if(!Object.prototype.hasOwnProperty.call(input,dir))return;
+ if(!input[dir])pendingWalkDirection=dir;
+ input[dir]=true;
+}
+function clearWalkInput(){
+ for(const dir of Object.keys(input))input[dir]=false;
+ pendingWalkDirection=null;
+}
+function takeWalkIntent(){
+ const tap=pendingWalkDirection;pendingWalkDirection=null;
+ let sx=Number(input.right)-Number(input.left),sy=Number(input.down)-Number(input.up);
+ if(!sx&&!sy&&tap){sx=Number(tap==='right')-Number(tap==='left');sy=Number(tap==='down')-Number(tap==='up');}
+ return {sx,sy,first:!!tap};
+}
+function walkingDelta(elapsed,first){return first?clamp(elapsed,.06,.12):clamp(elapsed,0,.28);}
 let panelType='',paused=false,gameReady=false,nearest=null,toaster=null,saveTimer=null,tick=0;
 const railRide={active:false,from:'home',to:'commerce',startedAt:0,progress:0,duration:7200};
 let battleSession=null,battleBefore=null;
@@ -78,7 +95,7 @@ function fishStage(stage,message,label,disabled=false){
 function startFishing(){
   if(paused)return;
   paused=true;fishing.focusReturn=document.activeElement;
-  for(const dir of Object.keys(input))input[dir]=false;
+  clearWalkInput();
   document.querySelectorAll('[data-dir]').forEach(el=>el.classList.remove('pressed'));
   fishing.token++;clearTimeout(fishing.timer);fishing.timer=null;fishing.deadline=0;
   playerFacing=Math.atan2(-7-state.x,6-state.z);
@@ -171,7 +188,7 @@ function enterRoom(room,door=null){
  paused=true;indoor.transition=true;
  const serial=++indoor.sequence;
  indoor.original={x:state.x,z:state.z,angle:state.angle};indoor.walkIn={x:state.x,z:state.z,toX:door?.x??(room==='home'?-6:6),toZ:door?.z??-3.12,start:performance.now()};
- for(const dir of Object.keys(input))input[dir]=false;
+ clearWalkInput();
  $('sceneVeilLabel').textContent=room==='shop'?'🚪 お店の中へ…':door?'🚪 森のコテージへ…':'🚪 おうちの中へ…';
  $('sceneVeil').classList.add('active');
  setTimeout(()=>{
@@ -376,7 +393,7 @@ function finishWatering(token=watering.token){
 function beginWatering(i){
  const f=state.farm[i];
  if(paused||indoor.room||!f||cropGrowth(f)>=2||f.wateredDay===state.day)return false;
- for(const dir of Object.keys(input))input[dir]=false;
+ clearWalkInput();
  document.querySelectorAll('[data-dir]').forEach(el=>el.classList.remove('pressed'));
  watering.token++;const token=watering.token;
  clearTimeout(watering.timer);
@@ -615,7 +632,7 @@ function buildFishingGeometry(b,now){
   }
 }
 
-function buildDynamic(now,includeRocket=true){const b=new MeshBuilder(!!battleSession?.active);if(!overviewMode&&useEnhancedGraphics())b.detailFocus={x:camFocus.x,z:camFocus.z};if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}let bounce=(Math.sin(now*.011)*.045);if(!railRide.active&&!KART.active())buildAvatar(b,state.x,state.z,playerFacing,bounce,false);buildAvatar(b,1.9,.9,Math.sin(now*.00031)*.65,Math.sin(now*.002)*.02,true);
+function buildDynamic(now,includeRocket=true){const b=new MeshBuilder(!!battleSession?.active);if(!overviewMode&&!walkingSlow&&useEnhancedGraphics())b.detailFocus={x:camFocus.x,z:camFocus.z};if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}let bounce=(Math.sin(now*.011)*.045);if(!railRide.active&&!KART.active())buildAvatar(b,state.x,state.z,playerFacing,bounce,false);buildAvatar(b,1.9,.9,Math.sin(now*.00031)*.65,Math.sin(now*.002)*.02,true);
  // Rounded character surfaces only; keep buildings, rocks and props stylistically low-poly.
  b.smoothLighting=visualDetail;b.characterDetail=useEnhancedGraphics();
  MOKO.draw(b,mokoPose,speech.actor==='moko'?Math.atan2(state.x-mokoPose.x,state.z-mokoPose.z):null,now);
@@ -872,7 +889,7 @@ function restoreRocketCamera(){
 // Body-sized collision, shared by normal walking and old-save recovery.
 const PLAYER_RADIUS=.68;
 function walkingObstacles(now){
- const circles=[{x:1.9,z:.9,r:.72},{x:mokoPose.x,z:mokoPose.z,r:.72},
+ const circles=[{x:1.9,z:.9,r:.72},{x:mokoPose.x,z:mokoPose.z,r:.72,mobile:true},
   {x:-2.4,z:1.7,r:.62},{x:0,z:-2.45,r:.8},
   ...[[-10,-4],[-9,-7],[-1,7],[2,-6],[10,5],[4,9]].map(([x,z])=>({x,z,r:.42}))];
  const boxes=[{x:-6,z:-5,w:3.7,d:3.4},{x:6,z:-5,w:4.4,d:3.45},
@@ -884,7 +901,7 @@ function walkingObstacles(now){
  const arena=BATTLE.obstacles?.(now);
  if(arena){circles.push(...arena.circles);boxes.push(...arena.boxes)}
  const life=window.KomorebiIslandLife;
- if(life)for(const a of life.residents){const p=life.pose(a,now);circles.push({x:p.x,z:p.z,r:a.kind==='person'?.67:.85})}
+ if(life)for(const a of life.residents){const p=life.pose(a,now);circles.push({x:p.x,z:p.z,r:a.kind==='person'?.67:.85,mobile:true})}
  return {circles,boxes};
 }
 function canPlayerWalk(x,z,obstacles){
@@ -901,39 +918,82 @@ function canPlayerWalk(x,z,obstacles){
  }
  return true;
 }
-function movePlayer(dx,dz,now){
- const obstacles=walkingObstacles(now),canWalk=(x,z)=>canPlayerWalk(x,z,obstacles);
- // Saves from older versions can start inside a newly solid object. Find the
- // nearest clear position; the same recovery separates a passing NPC from us.
- if(!canWalk(state.x,state.z)){
-  const origin={x:state.x,z:state.z};
-  let found=false;
-  for(let r=.12;r<=6&&!found;r+=.12)for(let i=0;i<32;i++){
-   const x=origin.x+Math.cos(i*Math.PI/16)*r,z=origin.z+Math.sin(i*Math.PI/16)*r;
-   if(canWalk(x,z)){state.x=x;state.z=z;found=true;break}
-  }
-  if(!found)return;
+function staticWalkingObstacles(obstacles){
+ return {circles:obstacles.circles.filter(c=>!c.mobile),boxes:obstacles.boxes};
+}
+function mobileOverlapCost(x,z,obstacles){
+ let score=0;
+ for(const c of obstacles.circles)if(c.mobile){const overlap=Math.max(0,c.r+PLAYER_RADIUS-dist(x,z,c.x,c.z));score+=overlap*overlap;}
+ return score;
+}
+function findSafeWalkPoint(origin,canWalk,maxRadius=6,heading=0){
+ if(canWalk(origin.x,origin.z))return {x:origin.x,z:origin.z};
+ for(let r=.12;r<=maxRadius;r+=.12)for(let i=0;i<32;i++){
+  const a=heading+i*Math.PI/16,x=origin.x+Math.cos(a)*r,z=origin.z+Math.sin(a)*r;
+  if(canWalk(x,z))return {x,z};
  }
- // Sample the whole travel path, including low-FPS frames, so a thin sign or
- // fence cannot be skipped. Resolve axes independently to slide along edges.
+ return null;
+}
+function movePlayer(dx,dz,now){
+ if(!Number.isFinite(dx)||!Number.isFinite(dz))return false;
+ const obstacles=walkingObstacles(now),staticObstacles=staticWalkingObstacles(obstacles);
+ const canWalk=(x,z)=>canPlayerWalk(x,z,obstacles),canStatic=(x,z)=>canPlayerWalk(x,z,staticObstacles);
+ const startX=state.x,startZ=state.z;
+ // Repair invalid saved positions, but don't repeatedly teleport a player when a walking NPC passes through.
+ if(!canStatic(state.x,state.z)){
+  const origin={x:state.x,z:state.z},heading=Math.atan2(dz,dx);
+  const safe=findSafeWalkPoint(origin,canWalk,6,heading)||findSafeWalkPoint(origin,canStatic,6,heading);
+  if(!safe)return false;
+  state.x=safe.x;state.z=safe.z;
+ }
+ // A mobile resident might walk into the avatar. Permit escape only when overlap decreases;
+ // normal contact, pond, buildings and other fixed obstacles are still solid.
+ const canStep=(x,z)=>{
+  if(canWalk(x,z))return true;
+  if(!canStatic(x,z))return false;
+  const before=mobileOverlapCost(state.x,state.z,obstacles);
+  return before>0&&mobileOverlapCost(x,z,obstacles)<before-1e-9;
+ };
  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.10));
  dx/=steps;dz/=steps;
  for(let i=0;i<steps;i++){
-  if(canWalk(state.x+dx,state.z+dz)){state.x+=dx;state.z+=dz}
-  else {if(canWalk(state.x+dx,state.z))state.x+=dx;if(canWalk(state.x,state.z+dz))state.z+=dz}
+  if(canStep(state.x+dx,state.z+dz)){state.x+=dx;state.z+=dz}
+  else {if(dx&&canStep(state.x+dx,state.z))state.x+=dx;if(dz&&canStep(state.x,state.z+dz))state.z+=dz}
  }
+ return Math.hypot(state.x-startX,state.z-startZ)>1e-6;
+}
+function recoverPlayerToPlaza(){
+ if(indoor.room||indoor.transition||paused||railRide.active||rocketCameraActive||KART.active()||battleSession?.active||fishing.stage!=='idle'){
+  showToast('今の遊びを終えてから広場に戻ってね');return false;
+ }
+ const now=performance.now(),obstacles=walkingObstacles(now),commercial=state.currentIsland==='commerce';
+ const origin=commercial?{x:47.4,z:-1.6}:{x:0,z:3};
+ const safe=findSafeWalkPoint(origin,(x,z)=>canPlayerWalk(x,z,obstacles),8);
+ if(!safe){showToast('安全な場所が見つかりません。少し待ってもう一度試してね');return false;}
+ clearWalkInput();state.x=safe.x;state.z=safe.z;state.angle=0;
+ camFocus.x=safe.x;camFocus.z=safe.z;cameraPan.x=0;cameraPan.z=0;
+ cameraZoom=1;cameraPitch=0;cameraYaw=0;overviewMode=false;seaLineOverview=false;industrialOverview=false;festivalShow=false;
+ $('redevelopmentViewBtn').classList.remove('active');
+ nearest=findNearby();setContext();save();showToast('🚶 広場に戻ったよ！ 持ち物やお金はそのままです');return true;
 }
 let lastQualityRevision=-1;
 function render(now){if(!gameReady)return;renderQuality?.observe(now);
  // Apply adaptive DPR only when its quality tier actually changes.
  // Avoid reallocating the drawing buffer every frame on mobile Safari.
- if(gl&&renderQuality&&!document.hidden){const q=renderQuality.current();if(q.revision!==lastQualityRevision){lastQualityRevision=q.revision;resize();}}if(indoor.walkIn&&!indoor.room){const w=indoor.walkIn,k=clamp((now-w.start)/390,0,1);state.x=w.x+(w.toX-w.x)*k;state.z=w.z+(w.toZ-w.z)*k;playerFacing=Math.atan2(w.toX-w.x,w.toZ-w.z)}const dt=Math.min(.07,(now-previous)/1000||0);previous=now;tick+=dt;
+ if(gl&&renderQuality&&!document.hidden){const q=renderQuality.current();if(q.revision!==lastQualityRevision){lastQualityRevision=q.revision;resize();}}if(indoor.walkIn&&!indoor.room){const w=indoor.walkIn,k=clamp((now-w.start)/390,0,1);state.x=w.x+(w.toX-w.x)*k;state.z=w.z+(w.toZ-w.z)*k;playerFacing=Math.atan2(w.toX-w.x,w.toZ-w.z)}const elapsed=previous>0?Math.max(0,(now-previous)/1000):0;const dt=Math.min(.07,elapsed);previous=now;tick+=dt;walkingSlow=elapsed>.10;
  if(KART.active())KART.step(dt);
  if(!document.hidden&&(lastClockSampleRaf<0||now-lastClockSampleRaf>=900)){lastClockSampleRaf=now;syncRealClock();}
  if(!indoor.room)updateMoko(now);
  const spacePhase=SPACE.phase(now),spaceHud=$('spaceHud');if(rocketCameraActive&&!spacePhase.active)restoreRocketCamera();const launchView=rocketCameraActive&&spacePhase.active&&!indoor.room;$('app').classList.toggle('cinematic-view',!!(launchView||festivalShow)&&!indoor.room&&!battleSession?.active&&!KART.active()&&fishing.stage==='idle');if(spaceHud){spaceHud.hidden=!!indoor.room||!spacePhase.active;if(!spaceHud.hidden&&spaceHud.textContent!=='🚀 '+spacePhase.label)spaceHud.textContent='🚀 '+spacePhase.label;}
   if(railRide.active)updateSeaRide(now);
- const speed=4.1;let sx=Number(input.right)-Number(input.left),sy=Number(input.down)-Number(input.up);if(!paused&&!railRide.active&&!rocketCameraActive&&!KART.active()&&!battleSession?.active&&(sx||sy)){if(!indoor.room){leaveOverviewForMovement();cameraPan.x=0;cameraPan.z=0;}const move=screenMoveVector(sx,sy,indoor.room?0:viewHeading());let dx=move.x*speed*dt,dz=move.z*speed*dt;movePlayer(dx,dz,now);playerFacing=Math.atan2(dx,dz);if(tick-lastAutoSave>3){save();lastAutoSave=tick}}
+ const speed=4.1,{sx,sy,first}=takeWalkIntent();
+ if(!paused&&!railRide.active&&!rocketCameraActive&&!KART.active()&&!battleSession?.active&&(sx||sy)){
+  if(!indoor.room){leaveOverviewForMovement();cameraPan.x=0;cameraPan.z=0;}
+  const move=screenMoveVector(sx,sy,indoor.room?0:viewHeading()),walkDt=walkingDelta(elapsed,first);
+  const dx=move.x*speed*walkDt,dz=move.z*speed*walkDt;
+  if(movePlayer(dx,dz,now)){playerFacing=Math.atan2(dx,dz);}else if(dx||dz){playerFacing=Math.atan2(dx,dz);}
+  if(tick-lastAutoSave>3){save();lastAutoSave=tick}
+ }
  if(!paused&&!indoor.walkIn&&!railRide.active&&!rocketCameraActive&&!KART.active()&&!battleSession?.active&&!(sx||sy))movePlayer(0,0,now);
  const fishingActive=fishing.stage!=='idle',roomActive=!!indoor.room;
  const airshowStatus=AIRSHOW?.phase(now);
@@ -1134,7 +1194,7 @@ function beginSeaJourney(){
  railRide.from=departure.island;railRide.to=departure.island==='home'?'commerce':'home';
  railRide.progress=0;railRide.startedAt=performance.now();railRide.active=true;paused=true;
  overviewMode=false;seaLineOverview=false;$('redevelopmentViewBtn').classList.remove('active');
- for(const dir of Object.keys(input))input[dir]=false;
+ clearWalkInput();
  $('trainHud').hidden=false;$('app').classList.add('train-riding');
  $('trainHudText').textContent='🚆 フリーダムシーライン · '+(railRide.to==='commerce'?'みなと駅':'フリーダム駅')+'へ';
  $('interactHint').textContent='🚆 海の上を走っているよ';
@@ -1231,7 +1291,7 @@ function launchRocketWithView(requestedView='pad'){
  camFocus.x=fromHere?state.x:SPACE.pad.x;
  camFocus.z=fromHere?state.z:SPACE.pad.z;
  $('redevelopmentViewBtn').classList.remove('active');
- for(const dir of Object.keys(input))input[dir]=false;
+ clearWalkInput();
  showToast(fromHere?'🚀 この場所から発射を見よう！ 6秒後に離陸':'🚀 発射まで6秒！ 空を見上げよう！');
  setContext();return true;
 }
@@ -1505,7 +1565,7 @@ function closeRoomDialogue(){
 function openRoomDialogue(mode){
  if((!indoor.room&&mode!=='mimi'&&mode!=='moko')||indoor.transition)return;
  paused=true;
- for(const dir of Object.keys(input))input[dir]=false;
+ clearWalkInput();
  $('roomDialogue').hidden=false;
  document.querySelector('.bottom-ui').classList.add('room-dialoguing');
  renderRoomDialogue(mode);
@@ -1599,7 +1659,7 @@ function row(icon,title,detail,button,handler,disabled=false){const el=document.
 function paragraph(parent,text,cls){let p=document.createElement('p');p.textContent=text;if(cls)p.className=cls;parent.appendChild(p);return p}
 function tag(parent,name,txt){let e=document.createElement(name);e.textContent=txt;parent.appendChild(e);return e}
 function addButton(parent,label,fn,cls='primary'){const el=document.createElement('button');el.textContent=label;el.className=cls;el.addEventListener('click',fn);parent.appendChild(el);return el}
-function openPanel(type){panelType=type;paused=true;for(let dir of Object.keys(input))input[dir]=false;document.querySelectorAll('[data-dir]').forEach(e=>e.classList.remove('pressed'));const overlay=$('panelOverlay'),title=$('panelTitle'),content=$('panelContent');content.replaceChildren();overlay.hidden=false;
+function openPanel(type){panelType=type;paused=true;clearWalkInput();document.querySelectorAll('[data-dir]').forEach(e=>e.classList.remove('pressed'));const overlay=$('panelOverlay'),title=$('panelTitle'),content=$('panelContent');content.replaceChildren();overlay.hidden=false;
  if(type==='bag'){title.textContent='🎒 持ち物';for(let id of Object.keys(itemLabels)){let count=state.inventory[id];content.appendChild(row(itemIcons[id],itemLabels[id],count+' 個',null,null))}paragraph(content,'📦 果物と木材は、島の収穫かごと資材置き場でも毎日受け取れるよ。','tip-box');addButton(content,'セーブデータをバックアップ',exportSave,'secondary');addButton(content,'📂 バックアップを読み込む',importSave,'secondary');addButton(content,'🏝️ 新しい木のない島をはじめる',()=>openPanel('restart'),'secondary')}
  else if(type==='restart'){title.textContent='🏝️ 木のない島を最初から始める';paragraph(content,'現在のコイン・持ち物・建設進捗・依頼達成・日数はすべて初期状態に戻ります。現在のセーブはこの画面を開くだけでは消えません。','tip-box');paragraph(content,'必要なら先にバックアップを保存してください。操作後は新しい島から遊び直せます。');addButton(content,'💾 先にバックアップを保存',exportSave,'secondary');addButton(content,'やめる（現在の島に戻る）',()=>openPanel('bag'),'secondary');addButton(content,'初期化して新しい島を始める',restartIsland,'danger')}
  else if(type==='shop'){title.textContent='🏪 フリーダム商店';paragraph(content,'いらっしゃいませ！ 今日の買取価格はこちら。');for(let id of ['berry','wood','shell','fish','carrot']){const count=state.inventory[id],p=price(id);content.appendChild(row(itemIcons[id],itemLabels[id]+' ×'+count,'1個 '+p+'コイン','1個売る',()=>{if(state.inventory[id]<=0)return;state.inventory[id]--;state.coins+=p;state.questSold=true;maybeQuest();save();updateHud();openPanel('shop');showToast('🪙 '+p+'コインで売れた！')},count<1))}
@@ -1718,9 +1778,10 @@ function bindControls(){KART.bindControls(stopKartRace);
 
  $('battleEndBtn')?.addEventListener('click',finishIslandBattle);
  document.querySelectorAll('[data-battle-move]').forEach(btn=>btn.addEventListener('click',()=>battleAction(btn.dataset.battleMove)));
- const dirs=document.querySelectorAll('[data-dir]');dirs.forEach(btn=>{const dir=btn.dataset.dir;btn.addEventListener('pointerdown',e=>{e.preventDefault();input[dir]=true;btn.classList.add('pressed');try{btn.setPointerCapture(e.pointerId)}catch{}});const release=e=>{input[dir]=false;btn.classList.remove('pressed')};btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);btn.addEventListener('lostpointercapture',release)});
+ const dirs=document.querySelectorAll('[data-dir]');dirs.forEach(btn=>{const dir=btn.dataset.dir;btn.addEventListener('pointerdown',e=>{e.preventDefault();pressWalkDirection(dir);btn.classList.add('pressed');try{btn.setPointerCapture(e.pointerId)}catch{}});const release=e=>{input[dir]=false;btn.classList.remove('pressed')};btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);btn.addEventListener('lostpointercapture',release)});
  const codes={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
- document.addEventListener('keydown',e=>{if(battleSession?.active){if(e.code==='Escape'){e.preventDefault();finishIslandBattle()}else if(/^Digit[1-4]$/.test(e.code)&&battleSession.phase==='command'){e.preventDefault();const choice=BATTLE.moves[Number(e.code.slice(-1))-1];if(choice)battleAction(choice.id)}else if(codes[e.code]||e.code==='Space'){e.preventDefault()}return}if(KART.active()){if(e.code==='Escape'){e.preventDefault();stopKartRace();return}if(KART.keyInput(e.code,true))e.preventDefault();return}if(fishing.stage!=='idle'){if(e.code==='Escape'){e.preventDefault();stopFishing()}else if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();if(!e.repeat)fishAction()}else if(codes[e.code])e.preventDefault();return}if(codes[e.code]){e.preventDefault();input[codes[e.code]]=true}else if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();if(!e.repeat)interact()}else if(e.code==='Escape'){if(!$('roomDialogue').hidden)closeRoomDialogue();else if(!$('panelOverlay').hidden)closePanel();else if(indoor.room)leaveRoom()}});document.addEventListener('keyup',e=>{if(KART.active()){if(KART.keyInput(e.code,false))e.preventDefault();return}if(codes[e.code]){e.preventDefault();input[codes[e.code]]=false}});window.addEventListener('blur',()=>Object.keys(input).forEach(d=>input[d]=false));
+ document.addEventListener('keydown',e=>{if(battleSession?.active){if(e.code==='Escape'){e.preventDefault();finishIslandBattle()}else if(/^Digit[1-4]$/.test(e.code)&&battleSession.phase==='command'){e.preventDefault();const choice=BATTLE.moves[Number(e.code.slice(-1))-1];if(choice)battleAction(choice.id)}else if(codes[e.code]||e.code==='Space'){e.preventDefault()}return}if(KART.active()){if(e.code==='Escape'){e.preventDefault();stopKartRace();return}if(KART.keyInput(e.code,true))e.preventDefault();return}if(fishing.stage!=='idle'){if(e.code==='Escape'){e.preventDefault();stopFishing()}else if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();if(!e.repeat)fishAction()}else if(codes[e.code])e.preventDefault();return}if(codes[e.code]){e.preventDefault();pressWalkDirection(codes[e.code])}else if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();if(!e.repeat)interact()}else if(e.code==='Escape'){if(!$('roomDialogue').hidden)closeRoomDialogue();else if(!$('panelOverlay').hidden)closePanel();else if(indoor.room)leaveRoom()}});document.addEventListener('keyup',e=>{if(KART.active()){if(KART.keyInput(e.code,false))e.preventDefault();return}if(codes[e.code]){e.preventDefault();input[codes[e.code]]=false}});window.addEventListener('blur',clearWalkInput);document.addEventListener('visibilitychange',()=>{if(document.hidden){clearWalkInput();document.querySelectorAll('[data-dir]').forEach(btn=>btn.classList.remove('pressed'));}});
+ $('unstuckBtn')?.addEventListener('click',recoverPlayerToPlaza);
  $('kartBtn')?.addEventListener('click',()=>{if(!indoor.room&&!KART.active()&&!railRide.active&&fishing.stage==='idle')openPanel('kart')});$('redevelopmentHud').addEventListener('click',()=>{if(fishing.stage==='idle'&&!indoor.room)openPanel('redevelopment')});$('redevelopmentViewBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'){overviewMode=!overviewMode;$('redevelopmentViewBtn').classList.toggle('active',overviewMode);showToast(overviewMode?(state.currentIsland==='commerce'?'🏙️ 商業島を見渡そう':'🏗️ 島の再開発を見渡そう'):'🚶 いつもの視点に戻したよ')}});$('seaLineBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'&&!railRide.active)openPanel('sealine')});$('spaceportBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'&&!railRide.active)openPanel('spaceport')});$('industryBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'&&!railRide.active)openPanel('industry')});$('islandMapBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle')openPanel('map')});$('rotateLeft').addEventListener('click',()=>{state.angle-=Math.PI/4;save()});$('rotateRight').addEventListener('click',()=>{state.angle+=Math.PI/4;save()});$('cameraReset').addEventListener('click',()=>{rocketCameraActive=false;rocketCameraMode='pad';rocketViewOrigin=null;rocketPriorView=null;industrialOverview=false;cameraPan.x=0;cameraPan.z=0;gestures?.reset?.();state.angle=0;cameraZoom=1;cameraPitch=0;cameraYaw=0;overviewMode=false;seaLineOverview=false;$('redevelopmentViewBtn').classList.remove('active');save();showToast('📷 カメラを戻したよ')});$('actionBtn').addEventListener('click',()=>{if(fishing.stage==='idle')interact();else fishAction()});$('bagBtn').addEventListener('click',()=>openPanel('bag'));$('questBtn').addEventListener('click',()=>openPanel('quests'));$('nextDayBtn').addEventListener('click',saveNow);$('panelClose').addEventListener('click',closePanel);$('panelOverlay').addEventListener('click',e=>{if(e.target===$('panelOverlay'))closePanel()});
  // Safari: native TouchEvents for orbit/pinch, PointerEvents for mouse/pen.
  // Avoid resizing the WebGL drawing buffer on every touchstart/touchend.
