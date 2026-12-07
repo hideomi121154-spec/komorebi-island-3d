@@ -412,3 +412,24 @@
 @media(orientation:landscape){#app.battling .battle-result-banner{top:calc(env(safe-area-inset-top) + 48px);left: auto;right:max(20px,env(safe-area-inset-right));transform:none;}}
 @keyframes battle-result-in{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){#app.battling .battle-result-banner{animation:none}}
+
+/* FREEDOM ISLAND: collapsed navigation, clear world view by default. */
+#app .island-menu{z-index:8;right:12px;top:calc(env(safe-area-inset-top) + 150px);width:auto;display:flex;flex-direction:column;align-items:flex-end;gap:7px;max-width:calc(100vw - 24px);pointer-events:none}
+#app .island-menu>*{pointer-events:auto}
+#app .island-menu #islandMenuToggle{width:auto;height:44px;min-width:100px;padding:0 12px;border-radius:15px;font-size:18px;font-weight:900;background:#fffdf2f5;color:#426c5b;display:flex;align-items:center;justify-content:center;gap:7px;touch-action:manipulation}
+#islandMenuToggle span{font-size:13px}
+#app .island-menu #islandMenuPanel[hidden]{display:none!important}
+#islandMenuPanel{width:min(300px,calc(100vw - 24px));max-height:min(54dvh,calc(100dvh - 225px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:11px;background:#fffdf4f7;border:1px solid #ffffffee;border-radius:18px;box-shadow:0 9px 30px #182e4666;color:#314b42;scrollbar-width:thin}
+.island-menu-heading{font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.island-menu-heading small{font-size:10px;color:#6a8175;font-weight:500}
+.island-menu-section{font-size:11px;font-weight:800;color:#5a7669;margin:9px 0 5px}
+.island-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#app .island-menu .island-menu-grid button,#app .island-menu .island-menu-grid a{position:static;inset:auto;width:100%;height:auto;min-height:44px;display:flex;align-items:center;justify-content:flex-start;gap:6px;text-align:left;padding:8px 9px;border:1px solid #d7e4d8;border-radius:10px;background:#edf5e9;color:#416456;font-size:13px;font-weight:800;box-shadow:none;white-space:normal;line-height:1.25;text-decoration:none;touch-action:pan-y;flex:none}
+#app .island-menu .island-menu-grid [data-menu-label]{font-size:19px}
+#app .island-menu .island-menu-grid [data-menu-label]::after{content:attr(data-menu-label);font-size:12px}
+#app .island-menu .island-menu-grid .active{background:#d1e9d7;border-color:#90bca2}
+#app .island-menu .island-menu-grid #battleBtn{background:#fff0d4;color:#795433}
+#app .island-menu .festival-controls{display:contents;position:static;pointer-events:auto}
+#app .island-menu #redevelopmentHud{position:static;inset:auto;transform:none;width:100%;height:auto;min-height:43px;padding:8px;border:1px solid #d7e4d8;border-radius:10px;background:#edf5e9;box-shadow:none;touch-action:pan-y}
+#app.indoors .island-menu,#app.train-riding .island-menu,#app.kart-racing .island-menu,#app.battling .island-menu,#app:has(.bottom-ui.fishing-mode) .island-menu{display:none!important}
+@media(max-height:700px){#app .island-menu{top:calc(env(safe-area-inset-top) + 144px)}#islandMenuPanel{max-height:min(51dvh,calc(100dvh - 216px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}}
