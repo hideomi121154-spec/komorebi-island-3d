@@ -1,11 +1,11 @@
-/* こもれび島 — 西南の埋立宇宙港。既存セーブと移動座標を維持。 */
+/* フリーダムアイランド — 西南の埋立宇宙港。既存セーブと移動座標を維持。 */
 (()=>{
 'use strict';
 const E=window.KomorebiExpansion;
 if(!E||!E.extendedDistricts)throw Error('world-expansion-v23.js must load before spaceport3d.js');
 const bounds={x:-7,z:-1,rx:34,rz:28};
 const pad={x:-24,z:-13,r:4.55};
-const marker={id:'spaceport',x:-24,z:-6.5,r:2.65,icon:'🚀',name:'こもれび宇宙港'};
+const marker={id:'spaceport',x:-24,z:-6.5,r:2.65,icon:'🚀',name:'フリーダム宇宙港'};
 // Elevated-but-human-height viewing position with clear sightline: west-village
 // house bounds x[-23.45,-18.75],z[-6.93,-3.07] must never contain this camera.
 const viewpoint={x:-26,z:1.1,y:1.72};
