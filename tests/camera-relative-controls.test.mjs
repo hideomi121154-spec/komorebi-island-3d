@@ -74,9 +74,9 @@ test('diagonal input has the same speed and matches rotated image',()=>{
  const z=api.getCameraMovement(0,0);
  near(z.x,0);near(z.z,0);
 });
-test('starting to walk in island overview preserves the rendered camera heading',()=>{
+test('walking from the new plaza view and island overview preserves camera heading',()=>{
  const {api,press}=boot();
- const initial=api.getCameraHeading();near(initial,-.52);
+ const initial=api.getCameraHeading();near(initial,.48);
  api.exitOverviewForMovement();near(api.getCameraHeading(),initial);
  press('redevelopmentViewBtn');
  const heading=api.getCameraHeading();near(heading,initial-.52);

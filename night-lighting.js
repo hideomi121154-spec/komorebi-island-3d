@@ -29,12 +29,12 @@ function drawEmissive(b){
 function sources(A,B){
  const out=[],warm=[1,.70,.30],cool=[.40,.76,1];
  const add=(kind,x,y,z,rx,rz,color,alpha)=>out.push({kind,x,y,z,rx,rz,color,alpha});
- for(const [x,z] of homeLamps){add(0,x,2.27,z,.65,.65,warm,.61);add(1,x,.085,z,1.80,1.80,warm,.34);}
+ for(const [x,z] of homeLamps){add(0,x,2.27,z,1.01,1.01,warm,.72);add(1,x,.085,z,2.42,2.42,warm,.49);}
  for(const [x,z] of cityLamps){add(0,x,2.49,z,.77,.77,warm,.58);add(1,x,.085,z,2.15,2.15,warm,.34);}
  for(const x of [-6,6]){
   const w=x===6?4.4:3.7,d=x===6?3.45:3.4;
-  for(const off of [-w*.33,w*.33])add(0,x+off,1.2,-5+d/2+.26,.49,.49,warm,.28);
-  add(1,x,.085,-5+d/2+.70,1.65,1.25,warm,.17);
+  for(const off of [-w*.33,w*.33])add(0,x+off,1.2,-5+d/2+.26,.83,.83,warm,.42);
+  add(1,x,.085,-5+d/2+.70,2.15,1.9,warm,.36);
  }
  add(0,52.3,4.10,-4.7+2.76,1.55,.52,warm,.32);
  add(1,52.3,.09,-1.98,2.15,1.25,warm,.22);

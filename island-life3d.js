@@ -16,27 +16,38 @@ const residents=[
  {name:'犬',kind:'animal',variant:'dog',x:4.7,z:6.0,rx:2.2,rz:1.2,speed:.00036,phase:2.7},
  {name:'レッサーパンダ',kind:'animal',variant:'redpanda',x:-.2,z:7.3,rx:1.5,rz:.9,speed:.00020,phase:4.2}
 ];
-const ground=(b,x,z)=>b.sphere(x,.025,z,.38,.025,.28,'#82b876',8,12);
-function person(b,a,t,walking){
+const ground=(b,x,z)=>b.sphere(x-.08,.025,z-.04,.44,.014,.31,'#66885d',3,10);
+function person(b,a,t,walking,still){
+ const blink=!still&&(t+a.phase)%4.35<.13;
  const step=Math.sin(t*11)*.23*(walking?1:0.13),swing=Math.sin(t*11)*.19*(walking?1:.12);
  const skin='#f6d9bb',pants='#9aa7a3';
  b.sphere(0,1.64,0,.39,.43,.36,skin,8,12);
  b.sphere(0,1.91,-.045,.42,.22,.38,a.hair,12,20);
+ b.sphere(0,1.69,-.19,.41,.37,.30,a.hair,7,11);
+ b.sphere(0,1.51,.334,.067,.021,.017,'#a34837',4,7);
  for(let i=0;i<5;i++)b.sphere((i-2)*.13,1.91-(i%2)*.05,.25,.11,.14,.15,a.hair,8,12);
  if(a.style===1||a.style===3){b.cylinder(0,2.08,-.04,.46,.16,9,a.style===3?'#e8b947':'#609a65');b.box(0,2.02,.26,.68,.06,.30,a.style===3?'#dca73d':'#508756')}
  if(a.style===2){b.sphere(-.38,1.62,-.02,.17,.28,.20,a.hair,8,12);b.sphere(.38,1.62,-.02,.17,.28,.20,a.hair,8,12)}
  for(const side of [-1,1]){
+  if(blink)b.sphere(side*.16,1.68,.349,.081,.015,.018,'#463637',4,6);
+  else{
   b.sphere(side*.16,1.68,.33,.105,.135,.055,'#352b31',10,16);
   b.sphere(side*.16,1.68,.375,.084,.108,.035,'#fffdf5',10,16);
   b.sphere(side*.16,1.68,.403,.061,.086,.024,'#795137',10,16);
   b.sphere(side*.16,1.69,.424,.037,.060,.015,'#352b31',8,12);
   b.sphere(side*.16-.019,1.73,.438,.021,.025,.009,'#ffffff',8,12);
-  b.box(side*.20,.33,step*side*.25,.21,.52,.24,pants);
+  }
+  b.sphere(side*.265,1.55,.264,.060,.029,.022,'#e7967c',4,7);
+  b.cylinder(side*.18,.355,step*side*.25,.127,.45,7,pants);
+  b.sphere(side*.17,.568,0,.208,.161,.20,'#536879',5,8);
+  b.sphere(side*.435,1.137,-swing*side*.48,.160,.193,.197,a.shirt,5,8);
   b.sphere(side*.20,.09,.12+step*side*.65,.18,.12,.25,'#f0eee3',8,12);
   b.sphere(side*.49,.99,-swing*side,.15,.31,.17,skin,8,12);
  }
- b.sphere(0,1.05,0,.44,.57,.32,a.shirt,8,12);
- b.sphere(0,1.54,.35,.075,.055,.025,'#d68f85',8,12);
+ b.sphere(0,1.002,0,.44,.461,.32,a.shirt,8,12);
+ b.cylinder(0,.728,0,.436,.116,10,'#ffefc6',.39);
+ b.sphere(0,1.293,.205,.205,.109,.087,'#ffefd3',5,8);
+ b.sphere(0,1.593,.35,.039,.032,.026,'#de977a',4,7);
  if(a.style===3)b.box(0,1.05,.30,.53,.12,.06,'#fff4d2');
 }
 function panda(b,t){
@@ -148,7 +159,7 @@ function drawDynamic(b,now,options={}){
   if(options.lodFor)b.actorLod=tier;
   ground(b,p.x,p.z);
   b.setTransform(p.x,bob,p.z,p.yaw);
-  if(a.kind==='person')person(b,a,p.t,p.walking);
+  if(a.kind==='person')person(b,a,p.t,p.walking,options.reducedMotion);
   else if(a.kind==='monster')monster(b,a,p.t);
   else if(a.variant==='panda')panda(b,p.t);
   else if(a.variant==='dog')dog(b,p.t);

@@ -69,7 +69,7 @@ function action(node,label){
  click();return control;
 }
 
-test('trees do not render on home, commerce or either extended island',()=>{
+test('legacy interactive trees stay removed across the islands',()=>{
  const html=src('index.html'),game=src('game.js'),sea=src('sealine3d.js'),world=src('world-expansion-v23.js');
  assert.doesNotMatch(html,/class="poster-tree/);
  assert.doesNotMatch(game,/trees\.forEach\(/);
@@ -119,7 +119,7 @@ test('restart is opt-in and the confirmation panel preserves the save until clic
  const before=storage.get(key);
  api.openPanel('bag');
  assert.equal(storage.get(key),before,'opening bag must never erase save');
- action(node,'新しい木のない島をはじめる');
+ action(node,'新しい島をはじめる');
  assert.equal(storage.get(key),before,'opening restart panel must not erase save');
  assert.match(node('panelTitle').textContent,/最初から始める/);
  action(node,'初期化して新しい島を始める');
@@ -138,7 +138,7 @@ test('restart can be cancelled without deleting any inventory',()=>{
  const {api,node,storage,key}=boot();
  const before=storage.get(key);
  api.openPanel('bag');
- action(node,'新しい木のない島をはじめる');
+ action(node,'新しい島をはじめる');
  action(node,'やめる（現在の島に戻る）');
  assert.equal(storage.get(key),before);
  assert.equal(api.getState().coins,87);
@@ -147,7 +147,7 @@ test('restart can be cancelled without deleting any inventory',()=>{
 test('pagehide autosave cannot restore previous progress during a browser restart',()=>{
  const {api,node,storage,key,reloads}=boot({reload:true});
  api.openPanel('bag');
- action(node,'新しい木のない島をはじめる');
+ action(node,'新しい島をはじめる');
  action(node,'初期化して新しい島を始める');
  assert.equal(reloads(),1,'browser reload requested');
  const saved=JSON.parse(storage.get(key));
