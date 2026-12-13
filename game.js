@@ -19,7 +19,10 @@ const canvas = $('gameCanvas');
  let enhancedShaderAvailable=true,visualReduced=false;
  const useEnhancedGraphics=()=>{
   const q=renderQuality?.current();
-  if(q?.mode==='auto'&&q.limit<1.8)visualReduced=true;
+  if(q?.mode==='auto'){
+   if(q.limit<1.8)visualReduced=true;
+   if(q.limit>=2.15)visualReduced=false;
+  }
   return visualDetail&&enhancedShaderAvailable&&!visualReduced&&q?.mode!=='battery'&&q?.mode!=='balanced';
  };
 const MOKO=window.KomorebiMoko;
@@ -226,7 +229,7 @@ function drawRoomActors(b,now){
 }
 
 const randSeed=(seed)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296};
-const rnd=randSeed(37489);
+
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const dist=(x,z,a,b)=>Math.hypot(x-a,z-b);
 const colorCache=new Map();
@@ -248,12 +251,34 @@ function sphereGrid(lat,lon){
  }
  return sphereGridCache.get(key);
 }
+// Dynamic geometry is consumed by bufferData before the next frame.
+// Keep one growable interleaved buffer instead of boxing millions of numbers.
+class VertexStream{
+ constructor(){this.length=0;this.data=new Float32Array(9*65536)}
+ reserve(n){
+  if(this.length+n<=this.data.length)return;
+  const next=new Float32Array(Math.max(this.length+n,this.data.length*2));
+  next.set(this.data);this.data=next;
+ }
+ vertex(p,n,c){
+  const a=this.data,i=this.length;
+  a[i]=p[0];a[i+1]=p[1];a[i+2]=p[2];a[i+3]=n[0];a[i+4]=n[1];a[i+5]=n[2];
+  a[i+6]=c[0];a[i+7]=c[1];a[i+8]=c[2];this.length+=9;
+ }
+ triangle(a,b,c){
+  const out=this.data,i=this.length;
+  for(let k=0;k<9;k++){out[i+k]=a[k];out[i+k+9]=b[k];out[i+k+18]=c[k]}
+  this.length+=27;
+ }
+}
 class MeshBuilder{
- constructor(smoothLighting=false){this.vertices=[];this.transform=null;this.smoothLighting=smoothLighting;this.architectureDetail=false;this.detailFocus=null;this.characterDetail=false;this.actorLod=1}
+ constructor(smoothLighting=false,stream=null){this.vertices=stream||[];this.stream=stream;if(stream)stream.length=0;this.transform=null;this.smoothLighting=smoothLighting;this.architectureDetail=false;this.detailFocus=null;this.characterDetail=false;this.actorLod=1}
  setTransform(x=0,y=0,z=0,yaw=0){this.transform={x,y,z,c:Math.cos(yaw),s:Math.sin(yaw)}}
  clearTransform(){this.transform=null}
  point(p){const t=this.transform;if(!t)return p;return[p[0]*t.c+p[2]*t.s+t.x,p[1]+t.y,-p[0]*t.s+p[2]*t.c+t.z]}
- tri(a,b,c,col){a=this.point(a);b=this.point(b);c=this.point(c);const ab=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],ac=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];let normal=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]];const len=Math.hypot(...normal)||1;normal=normal.map(n=>n/len);const rgb=typeof col==='string'?color(col):col;for(const p of[a,b,c])this.vertices.push(...p,...normal,...rgb)}
+ tri(a,b,c,col){a=this.point(a);b=this.point(b);c=this.point(c);const ab=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],ac=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];let normal=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]];const len=Math.hypot(...normal)||1;normal=normal.map(n=>n/len);const rgb=typeof col==='string'?color(col):col;if(this.stream){
+   this.stream.reserve(27);this.stream.vertex(a,normal,rgb);this.stream.vertex(b,normal,rgb);this.stream.vertex(c,normal,rgb);
+  }else for(const p of[a,b,c])this.vertices.push(...p,...normal,...rgb)}
  quad(a,b,c,d,col){this.tri(a,b,c,col);this.tri(a,c,d,col)}
  box(x,y,z,w,h,d,col){const x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z0=z-d/2,z1=z+d/2;const p={a:[x0,y0,z0],b:[x1,y0,z0],c:[x1,y0,z1],d:[x0,y0,z1],e:[x0,y1,z0],f:[x1,y1,z0],g:[x1,y1,z1],h:[x0,y1,z1]};this.quad(p.e,p.h,p.g,p.f,col);this.quad(p.a,p.b,p.c,p.d,col);this.quad(p.h,p.d,p.c,p.g,col);this.quad(p.f,p.b,p.a,p.e,col);this.quad(p.e,p.a,p.d,p.h,col);this.quad(p.g,p.c,p.b,p.f,col)}
  cylinder(x,y,z,r,h,segments,col,rTop=r){if(this.actorLod<1)segments=Math.min(segments,Math.max(5,Math.round(segments*this.actorLod)));const y0=y-h/2,y1=y+h/2;for(let i=0;i<segments;i++){const a=i*2*Math.PI/segments,b=(i+1)*2*Math.PI/segments;let p=[x+r*Math.cos(a),y0,z+r*Math.sin(a)],q=[x+r*Math.cos(b),y0,z+r*Math.sin(b)],u=[x+rTop*Math.cos(a),y1,z+rTop*Math.sin(a)],v=[x+rTop*Math.cos(b),y1,z+rTop*Math.sin(b)];let c=typeof col==='string'?color(col):col;const shade=0.94+0.12*Math.sin(i*2);c=mulTint(c,shade);this.quad(p,q,v,u,c);this.tri([x,y1,z],u,v,c);this.tri([x,y0,z],q,p,c)}}
@@ -261,7 +286,7 @@ class MeshBuilder{
  smoothSphere(x,y,z,rx,ry,rz,col,lat=6,lon=9,yaw=0){
   if(this.actorLod<1){lat=Math.min(lat,Math.max(3,Math.round(lat*this.actorLod)));lon=Math.min(lon,Math.max(5,Math.round(lon*this.actorLod)));}
   const rgb=typeof col==='string'?color(col):col,cs=Math.cos(yaw),sn=Math.sin(yaw),tr=this.transform;
-  const rows=[],grid=sphereGrid(lat,lon);
+  const rows=[],grid=sphereGrid(lat,lon);this.stream?.reserve((lat-1)*lon*54);
   for(let j=0;j<=lat;j++){
    const row=[];
    for(let i=0;i<=lon;i++){
@@ -275,13 +300,18 @@ class MeshBuilder{
   }
   for(let j=0;j<lat;j++)for(let i=0;i<lon;i++){
    const a=rows[j][i],b=rows[j][i+1],d=rows[j+1][i],e=rows[j+1][i+1];
+   if(this.stream){
+    if(j>0)this.stream.triangle(a,e,b);
+    if(j<lat-1)this.stream.triangle(a,d,e);
+    continue;
+   }
    if(j>0)this.vertices.push(...a,...e,...b);
    if(j<lat-1)this.vertices.push(...a,...d,...e);
   }
  }
  sphere(x,y,z,rx,ry,rz,col,lat=6,lon=9){if(this.smoothLighting){
   const t=this.transform,f=this.detailFocus;
-  if(this.characterDetail&&t&&f&&Math.max(rx,ry,rz)>=.28&&Math.hypot(t.x-f.x,t.z-f.z)<8){lat=Math.max(lat,12);lon=Math.max(lon,18);}
+  if(this.characterDetail&&t&&f&&Math.max(rx,ry,rz)>=.28&&Math.hypot(t.x-f.x,t.z-f.z)<8){lat=Math.max(lat,10);lon=Math.max(lon,14);}
   return this.smoothSphere(x,y,z,rx,ry,rz,col,lat,lon);
  }if(this.actorLod<1){lat=Math.min(lat,Math.max(3,Math.round(lat*this.actorLod)));lon=Math.min(lon,Math.max(5,Math.round(lon*this.actorLod)));}const c=typeof col==='string'?color(col):col;for(let j=0;j<lat;j++){const phi0=-Math.PI/2+j*Math.PI/lat,phi1=-Math.PI/2+(j+1)*Math.PI/lat;for(let i=0;i<lon;i++){const a=i*2*Math.PI/lon,b=(i+1)*2*Math.PI/lon;const p=(phi,theta)=>[x+Math.cos(phi)*Math.cos(theta)*rx,y+Math.sin(phi)*ry,z+Math.cos(phi)*Math.sin(theta)*rz];const pp=p(phi0,a),qq=p(phi0,b),rr=p(phi1,b),ss=p(phi1,a);const tone=0.93+0.085*Math.sin(i*5+j*7);const cc=mulTint(c,tone);this.tri(pp,qq,rr,cc);this.tri(pp,rr,ss,cc)}}}
  ellipseDisc(x,y,z,rx,rz,c,seg=36){for(let i=0;i<seg;i++){const a=i*2*Math.PI/seg,b=(i+1)*2*Math.PI/seg;this.tri([x,y,z],[x+rx*Math.cos(b),y,z+rz*Math.sin(b)],[x+rx*Math.cos(a),y,z+rz*Math.sin(a)],c)}}
@@ -325,7 +355,7 @@ class MeshBuilder{
   }
  }
  leaf(x,y,z,scale,c){this.tri([x-scale,y,z],[x,y+scale*.75,z],[x+scale,y,z],c);this.tri([x,y+scale*.75,z],[x,y,z-scale*.42],[x+scale,y,z],c)}
- toFloat(){return new Float32Array(this.vertices)}
+ toFloat(){return this.stream?this.stream.data.subarray(0,this.stream.length):new Float32Array(this.vertices)}
 }
 // Legacy tree location indexes are retained for backwards-compatible save interpretation;
 // no trees are rendered, offered as interactive targets, or used to block movement.
@@ -478,7 +508,7 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  buildHouse(b,-6,-5,false);buildHouse(b,6,-5,true);
  for(let i=0;i<6;i++){b.box(-8.25+i*.8,.32,-8.10,.10,.58,.13,'#f8eed4');b.box(3.7+i*.8,.32,-8.0,.10,.58,.13,'#f8eed4')}
  b.box(-6.25,.34,-8.08,4.3,.11,.10,'#f8eed4');b.box(5.7,.33,-7.99,4.3,.11,.10,'#f8eed4');
- // Treeless public lawn, low resource crates and small flowers.
+ const rnd=randSeed(37489); // Rebuilds after a battle must not relocate flowers.
  drawSupplyStations(b);
  const reserved=(x,z)=>dist(x,z,-6,-5)<4.4||dist(x,z,6,-5)<4.9||dist(x,z,-7,6)<3.7||dist(x,z,6.6,6)<3.4||dist(x,z,0,-2.5)<2.5;
  for(let i=0;i<125;i++){const x=(rnd()-.5)*24,z=(rnd()-.5)*20;if((x*x/154+z*z/103)>1||reserved(x,z))continue;const c=['#faf7e7','#ffd99a','#ecbad0','#bad5fd','#ffe6f3'][Math.floor(rnd()*5)];const r=.09+rnd()*.06;b.cylinder(x,.12,z,.025,.24,4,'#619b69');b.sphere(x,.28,z,r,r*.72,r,c,4,5)}
@@ -635,9 +665,10 @@ function buildFishingGeometry(b,now){
   }
 }
 
-function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBuilder(!!battleSession?.active);if(!overviewMode&&!walkingSlow&&useEnhancedGraphics())b.detailFocus={x:camFocus.x,z:camFocus.z};if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}
+const dynamicStream=new VertexStream();
+function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBuilder(!!battleSession?.active,dynamicStream);if(!overviewMode&&!walkingSlow&&useEnhancedGraphics())b.detailFocus={x:camFocus.x,z:camFocus.z};if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}
  const lodFor=(x,z,height,important=false)=>SCENE_OPT?.actorDetail(sceneView,x,z,height,important)??1;
- const drawActor=(x,z,height,important,draw)=>{const tier=lodFor(x,z,height,important);if(tier>0){b.actorLod=tier;draw();b.actorLod=1;}};
+ const drawActor=(x,z,height,important,draw)=>{const tier=lodFor(x,z,height,important);if(tier>0){b.actorLod=sceneView&&tier===1&&SCENE_OPT.projectSphere(sceneView,x,height/2,z,height*.5).pixels<155?(sceneView.slow?.54:.68):tier;draw();b.actorLod=1;}};
  let bounce=(Math.sin(now*.011)*.045);
  if(!railRide.active&&!KART.active())drawActor(state.x,state.z,2.5,true,()=>buildAvatar(b,state.x,state.z,playerFacing,bounce,false));
  drawActor(1.9,.9,2.5,speech.actor==='npc',()=>buildAvatar(b,1.9,.9,Math.sin(now*.00031)*.65,Math.sin(now*.002)*.02,true));
@@ -663,10 +694,17 @@ function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBui
  SEA.drawDynamic(b,now,railRide.active?{active:true,progress:railRide.from==='home'?railRide.progress:1-railRide.progress}:null);
   if(includeRocket)SPACE.drawDynamic(b,now);
   else SPACE.drawAtmosphere(b,now);
-  INDUSTRY.drawDynamic(b,now);
+  // Enclose the entire vehicle route and dock worker, including car overhang.
+  const visible=(x,y,z,r)=>!sceneView||SCENE_OPT.projectSphere(sceneView,x,y,z,r).visible;
+  if(visible(46,1,28,21))INDUSTRY.drawDynamic(b,now);
   if(AIRSHOW&&!indoor.room&&!KART.active()&&!battleSession?.active){AIRSHOW.drawFlags?.(b,now,{reducedMotion});AIRSHOW.draw(b,now,{reducedMotion});}
   KART.drawDynamic(b,now);
-  BATTLE.drawDynamic(b,now,battleSession);
+  const arena=BATTLE.marker;
+  if(!arena||visible(arena.x,1.4,arena.z,5)){
+   // Only the plaza display uses distance LOD. Battles return above at full detail.
+   b.actorLod=arena&&sceneView?clamp(SCENE_OPT.projectSphere(sceneView,arena.x,1.4,arena.z,1.6).pixels/170,.38,1):1;
+   BATTLE.drawDynamic(b,now,battleSession);
+  }
  return b.toFloat()}
 
 // Dedicated emissive geometry pass: cached static lights, no per-frame city mesh rebuild.
