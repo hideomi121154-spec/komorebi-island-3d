@@ -93,7 +93,7 @@ test('Enter shop, converse with clerk, buy seed and leave the 3D room',()=>{
  const {api,enter,leave,press,el,storage}=createGame();
  enter('shop');
  assert.equal(el('app').classList.contains('indoors'),true);
- assert.equal(el('roomName').textContent,'🏪 こもれび商店');
+ assert.equal(el('roomName').textContent,'🏪 フリーダム商店');
  api.moveTo(0,-.5);api.interact();
  assert.equal(el('roomDialogue').hidden,false);
  assert.match(el('roomDialogTitle').textContent,/店員/);

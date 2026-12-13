@@ -177,5 +177,5 @@ test('camera is independent of rocket height, and game save format remains uncha
  assert.match(game,/function beginRocketLaunch\(\)/);
  assert.match(game,/komorebi_island_3d_v01/);
  assert.match(html,/game\.js\?v=[0-9]{8}-[a-z0-9-]+/);
- assert.match(html,/spaceport3d\.js\?v=(?:20261113-v3[04]|20261114-v41)/);
+ assert.match(html,/spaceport3d\.js\?v=[0-9]{8}-[a-z0-9-]+"/);
 });
