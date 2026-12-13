@@ -98,7 +98,14 @@ function drawStatic(b){
   b.box(xx,.75,z-.95,.58,.18,2.5,'#bda47d');
  }
  b.box(x,1.28,z-3.15,2.55,1.0,.14,'#e8d4ae');
- b.box(x,1.29,z-3.02,2.22,.74,.07,'#7eada2');
+ b.box(x,1.29,z-3.02,2.22,.74,.07,'#448479');
+ b.box(x,1.29,z-3.24,2.22,.74,.07,'#448479');
+ for(const side of [-1,1]){
+  const face=z-3.13+side*.162;
+  b.sphere(x,1.28,face,.22,.22,.046,'#ffcd68',5,10);
+  for(const dir of [-1,1])for(const height of [1.20,1.36])
+   b.box(x+dir*.64,height,face,.46,.044,.029,'#fff4cd');
+ }
  for(const off of[-1.02,1.02])b.cylinder(x+off,.73,z-3.14,.09,1.28,6,'#ab8b66');
  for(const [xx,zz] of [[x-5.15,z+2.6],[x+5.25,z+2.5],[x-5.2,z-2.7]])elementTree(b,xx,zz,1,'broad');
  // Small painted lines mark the centre and approach path.
@@ -247,7 +254,15 @@ function trainer(b,now){
  b.cylinder(x+.18,.31,z,.12,.62,6,'#647c85');
  b.sphere(x-.28,1.43,z+.09,.15,.27,.12,'#f3dab8',4,6);
  b.sphere(x+.30,1.45+Math.sin(now*.004)*.06,z+.1,.15,.26,.12,'#f3dab8',4,6);
- b.box(x,2.21,z,.81,.14,.73,'#f9c481');
+ b.cylinder(x,2.15,z,.46,.14,12,'#b97536',.42);
+ b.sphere(x,2.22,z,.38,.17,.37,'#ffce72',5,10);
+ for(const side of [-1,1]){
+  b.sphere(x+side*.13,1.77,z+.235,.046,.072,.031,'#493e38',4,7);
+  b.sphere(x+side*.18,.12,z+.03,.15,.13,.19,'#5a4741',4,7);
+  b.sphere(x+side*.40,1.30,z,.164,.19,.18,'#fff4df',4,7);
+ }
+ b.sphere(x,1.12,z-.38,.31,.33,.14,'#8c4835',5,8);
+ b.box(x,1.15,z-.51,.44,.073,.038,'#f7d393');
 }
 function fx(b,s,now){
  const e=s?.effect;if(!e)return;

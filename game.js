@@ -496,7 +496,15 @@ function buildHouse(b,x,z,shop=false){const walls=shop?'#ffdcaa':'#fce5b9',roof=
  }
  for(let i=0;i<3;i++){b.box(x,0.10+((2-i)*.105),z+d/2+.35+i*.36,1.5,.15,.43,'#d2ae86')}
 }
-function buildBench(b,x,z){b.box(x,.58,z,1.9,.22,.65,'#ba8c67');b.box(x,.93,z-.31,1.9,.67,.19,'#ba8c67');for(const q of[-.75,.75]){b.box(x+q,.28,z,0.15,.55,.48,'#7e7661')}}
+function buildBench(b,x,z){
+ for(let i=0;i<3;i++)b.box(x,.57,z+(i-1)*.216,1.98,.105,.19,'#cb8250');
+ for(const h of [.81,1.06])b.box(x,h,z-.31,1.95,.205,.10,'#d78f5a');
+ for(const q of [-.76,.76]){
+  b.box(x+q,.55,z-.355,.11,1.12,.11,'#36716a');
+  b.box(x+q,.26,z+.19,.13,.55,.13,'#36716a');
+  b.box(x+q,.48,z,.13,.13,.68,'#36716a');
+ }
+}
 let softwareGroundCount=0,softwareTerrainCount=0,softwareSandCount=0,softwareSeaCount=0,softwareOceanCount=0;
 let staticChunks=[];
 function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.architectureDetail=!battleSession?.active&&useEnhancedGraphics();if(battleSession?.active){staticChunks=[];softwareOceanCount=softwareSeaCount=softwareSandCount=softwareTerrainCount=softwareGroundCount=0;BATTLE.drawBattleScene(b);return b.toFloat();}
@@ -561,7 +569,7 @@ function buildAvatar(b,x,z,yaw,bob=0,npc=false){
  // Smooth, outward-facing avatar normals; negative red encodes the avatar-only toon material.
  const ell=(x,y,z,rx,ry,rz,c)=>{
   const rgb=color(c),major=Math.max(rx,ry,rz),near=!!b.detailFocus&&Math.hypot(b.transform.x-b.detailFocus.x,b.transform.z-b.detailFocus.z)<8;
-  const lat=near&&major>=.3?14:major<.12?8:10,lon=near&&major>=.3?22:major<.12?12:16;
+  const lat=near&&major>=.3?12:major<.12?5:8,lon=near&&major>=.3?18:major<.12?8:12;
   // The negative red marker keeps the original avatar-only toon material.
   b.smoothSphere(x,y,z,rx,ry,rz,[-1-rgb[0],rgb[1],rgb[2]],lat,lon);
  };
@@ -740,6 +748,7 @@ function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBui
   const arena=BATTLE.marker;
   if(!arena||visible(arena.x,1.4,arena.z,5)){
    // Only the plaza display uses distance LOD. Battles return above at full detail.
+   b.smoothLighting=visualDetail;
    b.actorLod=arena&&sceneView?clamp(SCENE_OPT.projectSphere(sceneView,arena.x,1.4,arena.z,1.6).pixels/170,.38,1):1;
    BATTLE.drawDynamic(b,now,battleSession);
   }
@@ -1415,7 +1424,7 @@ function playRareChime(){
 }
 function save(){try{const snapshot=(indoor.room||indoor.transition)&&indoor.original?{...state,x:indoor.original.x,z:indoor.original.z,angle:indoor.original.angle}:state;localStorage.setItem(KEY,JSON.stringify(snapshot));$('saveStatus').textContent='● セーブ済'}catch{$('saveStatus').textContent='⚠ 保存できません'}}
 function updateRedevelopmentHud(){const p=REDEVELOPMENT.clamp(state.redevelopmentProgress);$('redevelopmentPercent').textContent=p+'%';$('redevelopmentLabel').textContent=p>=100?'🏙️ 新しいマンションが完成！':'🏗️ 島の再開発中 · '+REDEVELOPMENT.stage(p);if($('redevelopmentFill').style)$('redevelopmentFill').style.width=p+'%';$('redevelopmentHud').setAttribute?.('aria-label','島の再開発 '+p+'%・詳細を開く')}
-function updateHud(){ updateClockHud();updateRedevelopmentHud();$('coinPill').textContent=String(state.coins);if($('islandNamePill'))$('islandNamePill').textContent=state.currentIsland==='commerce'?'🛍️ 商業島・みなと島':'🌿 フリーダムアイランド';$('redevelopmentViewBtn').textContent=state.currentIsland==='commerce'?'🏙️':'🏗️';
+function updateHud(){ updateClockHud();updateRedevelopmentHud();$('coinPill').textContent=String(state.coins);$('coinPill').setAttribute?.('aria-label','所持コイン '+state.coins);if($('islandNamePill'))$('islandNamePill').textContent=state.currentIsland==='commerce'?'🛍️ 商業島・みなと島':'🌿 フリーダムアイランド';$('redevelopmentViewBtn').textContent=state.currentIsland==='commerce'?'🏙️':'🏗️';
  let msg='🎉 おねがい達成！';if(!state.claimed[0])msg='🍎 果物を3個集めよう '+Math.min(3,state.questBerries)+'/3';else if(!state.claimed[1])msg='🏪 お店で何か売ってみよう';else if(!state.claimed[2])msg='🥕 畑でにんじんを育てよう';$('missionShort').textContent=msg}
 function setContext(){if(KART.active()||battleSession?.active)return;if(fishing.stage!=='idle'||indoor.transition||watering.active||railRide.active)return;const t=nearest;if(indoor.room){const names={exit:'島に出る',clerk:'店員さんと話す',seeds:'商品を見る',goods:'買取をお願い',bed:'ベッドで休む',dresser:'着替える',table:'作業テーブルを見る'};$('interactHint').textContent=t?t.icon+' '+t.name+' に近づいたよ':'🏠 室内を歩いて探検しよう';$('actionBtn').textContent=t?names[t.id]:'調べる';return}$('interactHint').textContent=t?t.icon+' '+t.name+' が近くにあるよ':'島を自由に探検しよう';$('actionBtn').textContent=t?(t.id==='shop'?'お店に入る':(t.id==='npc'||t.id==='moko')?'話しかける':t.id==='home'?'家に入る':t.id==='cottage'?'コテージに入る':t.id==='seaStationHome'||t.id==='seaStationCity'?'列車に乗る':t.id.startsWith('city')?'施設を利用する':t.id==='redevelopment'?'工事現場を見る':t.id==='battleArena'?'バトルをする':t.id==='kartTrack'?'カートレース':t.id==='industrialFactory'?'工場を見る':t.id==='industrialPort'?'積み込み港を見る':t.id==='spaceport'?(SPACE.phase(performance.now()).active?'発射進行中':'🚀 ロケット発射'):t.id==='camp'?'休憩する':t.id==='falls'?'滝を眺める':t.id==='pier'?'海を眺める':t.id==='pond'?'釣りをする':t.id.startsWith('plot')?plotActionLabel(Number(t.id.slice(4))):t.id.startsWith('shell')?'拾う':t.id.startsWith('resource')?'受け取る':'採集する'):'調べる'}
 function give(id,amount){state.inventory[id]=(state.inventory[id]||0)+amount}
@@ -1881,7 +1890,7 @@ function restartIsland(){
  if(typeof window.location?.reload==='function'){window.location.reload();return true}
  // In-memory fallback used by non-browser test environments.
  camFocus.x=state.x;camFocus.z=state.z;
- overviewMode=true;seaLineOverview=false;cameraZoom=1;cameraPitch=0;cameraYaw=0;
+ overviewMode=false;seaLineOverview=false;cameraZoom=1;cameraPitch=0;cameraYaw=.48;
  rebuildWorld();updateHud();closePanel();
  $('welcomeOverlay').hidden=false;paused=true;
  showToast('🏝️ 新しい島を始めよう！');

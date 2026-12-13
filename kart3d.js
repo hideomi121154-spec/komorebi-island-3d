@@ -233,7 +233,10 @@ function drawStatic(b){
    const p=at(length*(i+.3)/18),nx=Math.cos(p.yaw),nz=-Math.sin(p.yaw);
    const x=p.x+nx*(WIDTH+7.5),z=p.z+nz*(WIDTH+7.5);
    const col=['#92c5bd','#f2b4ae','#cab6df','#f9d582'][i%4];
-   b.cylinder(x,1.15,z,.17,2.2,5,'#bba992');
+   // Moored course markers must meet the sea, even outside the land mesh.
+   b.cylinder(x,-.32,z,.63,.63,8,'#377b83',.54);
+   b.cylinder(x,.025,z,.55,.16,8,'#ffefd8');
+   b.cylinder(x,1.15,z,.10,2.2,7,'#bba992');
    b.sphere(x,2.55,z,1.38,.95,1.39,col,5,7);
   }
 }
