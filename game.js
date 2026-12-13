@@ -1214,9 +1214,10 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   center[1]+=w*(airshowTarget.y-center[1])*.96;
   center[2]+=w*(airshowTarget.z-center[2])*.96;
  }
- viewFov=battleCamera?battleCamera.fov:kartCamera?kartCamera.fov:roomActive?52:(spectator?spectator.fov:industrialOverview?68:travelPoint?56:seaLineOverview?70:overviewMode?54:walkingView?46:48);
+ viewFov=battleCamera?battleCamera.fov:kartCamera?kartCamera.fov:roomActive?52:(spectator?spectator.fov:industrialOverview?68:travelPoint?56:seaLineOverview?70:overviewMode?54:festivalShow&&aspect<.70?58:walkingView?46:48);
   updateSpeechPosition(eye,center,aspect,viewFov*Math.PI/180);
  const sceneView=SCENE_OPT?.createView(lookAt(eye,center,[0,1,0]),viewFov*Math.PI/180,aspect,canvas.clientHeight||canvas.height,{slow:walkingSlow,focus:!overviewMode&&!seaLineOverview&&!industrialOverview?{x:state.x,z:state.z}:null})||null;
+ if(shownFestival!==(festivalShow&&!roomActive))updateClockHud();
  const sceneMinutes=battleSession?.active?13*60+45:festivalShow&&!roomActive?22*60+30:airshowDemo?12*60:(previewLighting??state.timeMinutes);const lighting=DAYLIGHT.paletteAt(sceneMinutes);
  const weather=ART&&!roomActive&&!battleSession?.active&&useEnhancedGraphics()?ART.atmosphere(sceneMinutes,climate,lighting):null;
  if(weather){lighting.fog=weather.fog;lighting.top=weather.top;}
@@ -1307,12 +1308,13 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
 
 // The phone's wall clock (formatted as Japan Standard Time) owns the game's date and sky.
 // Manual fast-forward is intentionally disabled in real-time mode.
-let shownClockMinute=-1,lastClockSampleRaf=-1,lastClockSave=0;
+let shownFestival=false,shownClockMinute=-1,lastClockSampleRaf=-1,lastClockSave=0;
 function updateClockHud(){
  const phase=DAYLIGHT.phaseOf(state.timeMinutes);
  const label=DAYLIGHT.format(state.timeMinutes);
- $('timePill').textContent=label+' '+phase.label+' · JST';
- $('timePill').setAttribute?.('aria-label','日本標準時 '+label+' '+phase.label+' と同期中');
+ shownFestival=festivalShow&&!indoor.room;
+ $('timePill').textContent=shownFestival?'花火観覧中':label+' '+phase.label+' · JST';
+ $('timePill').setAttribute?.('aria-label',shownFestival?'花火観覧中':'日本標準時 '+label+' '+phase.label+' と同期中');
  $('dayPill').textContent=state.day+'日目';
  $('app').dataset.timePhase=phase.id;
  if($('nightSky')?.style)$('nightSky').style.opacity=indoor.room?'0':String(DAYLIGHT.paletteAt(state.timeMinutes).stars);
@@ -1980,7 +1982,7 @@ function bindControls(){KART.bindControls(stopKartRace);
  $('fishBack').addEventListener('click',stopFishing);$('roomDialogClose').addEventListener('click',closeRoomDialogue);
  $('startBtn').addEventListener('click',()=>{$('welcomeOverlay').hidden=true;paused=false;state.welcomeSeen=true;save();showToast('🌿 島を探検しよう！')});document.addEventListener('visibilitychange',()=>{if(document.hidden){BATTLE_AUDIO?.pause();if(fishing.stage!=='idle')stopFishing();if(watering.active)finishWatering();save()}else{if(battleSession?.active)BATTLE_AUDIO?.resume();syncRealClock();save()}});window.addEventListener('pageshow',()=>{syncRealClock();if(battleSession?.active)BATTLE_AUDIO?.resume()});window.addEventListener('pagehide',()=>{BATTLE_AUDIO?.pause();save()});
 }
-function start(){try{initializeGL();bindControls();syncRealClock();updateHud();setContext();$('poster').classList.add('hidden');$('loadingBanner').hidden=true;gameReady=true;if(!state.welcomeSeen){$('welcomeOverlay').hidden=false;paused=true}if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='train')beginSeaJourney();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='kart')startKartRace();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battle')startIslandBattle();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battlefx'){startIslandBattle();battleAction('thunder');}if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='fireworks'){festivalShow=true;festivalStartedAt=0;cameraPitch=-.60;cameraZoom=.78;overviewMode=false;seaLineOverview=false;$('festivalViewBtn').textContent='🎆 花火を終了'}
+function start(){try{initializeGL();bindControls();syncRealClock();updateHud();setContext();$('poster').classList.add('hidden');$('loadingBanner').hidden=true;gameReady=true;if(!state.welcomeSeen){$('welcomeOverlay').hidden=false;paused=true}if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='train')beginSeaJourney();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='kart')startKartRace();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battle')startIslandBattle();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battlefx'){startIslandBattle();battleAction('thunder');}if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='fireworks'){festivalShow=true;festivalStartedAt=0;camFocus.x=state.currentIsland==='commerce'?52:11;camFocus.z=state.currentIsland==='commerce'?-4:-5;cameraPitch=-.60;cameraZoom=.78;overviewMode=false;seaLineOverview=false;$('festivalViewBtn').textContent='🎆 花火を終了'}
  if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='airshow'){
   AIRSHOW?.start(performance.now(),12*60,{preview:true,previewElapsed:5200});
  }
