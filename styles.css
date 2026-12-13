@@ -425,8 +425,6 @@
 .island-menu-section{font-size:11px;font-weight:800;color:#5a7669;margin:9px 0 5px}
 .island-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #app .island-menu .island-menu-grid button,#app .island-menu .island-menu-grid a{position:static;inset:auto;width:100%;height:auto;min-height:44px;display:flex;align-items:center;justify-content:flex-start;gap:6px;text-align:left;padding:8px 9px;border:1px solid #d7e4d8;border-radius:10px;background:#edf5e9;color:#416456;font-size:13px;font-weight:800;box-shadow:none;white-space:normal;line-height:1.25;text-decoration:none;touch-action:pan-y;flex:none}
-#app .island-menu .island-menu-grid [data-menu-label]{font-size:19px}
-#app .island-menu .island-menu-grid [data-menu-label]::after{content:attr(data-menu-label);font-size:12px}
 #app .island-menu .island-menu-grid .active{background:#d1e9d7;border-color:#90bca2}
 #app .island-menu .island-menu-grid #battleBtn{background:#fff0d4;color:#795433}
 #app .island-menu .festival-controls{display:contents;position:static;pointer-events:auto}
@@ -539,4 +537,31 @@
  #app .bottom-ui {bottom:max(9px,env(safe-area-inset-bottom))}
  #app .bottom-ui .dpad {gap:0;width:132px;height:132px;min-width:132px;min-height:132px}
  #app .welcome {max-height:90dvh;overflow-y:auto}
+}
+
+/* One 24-unit cell per action. Button text remains readable without the sprite. */
+@supports ((-webkit-mask-image:url("")) or (mask-image:url(""))){
+ #app .island-menu-grid :is(button,a)::before{
+  content:"";flex:0 0 20px;width:20px;height:20px;background:currentColor;
+  -webkit-mask:url("island-controls.svg") calc(var(--cell) * -20px) 0/360px 20px no-repeat;
+  mask:url("island-controls.svg") calc(var(--cell) * -20px) 0/360px 20px no-repeat;
+ }
+ #bagBtn{--cell:0}
+ #questBtn{--cell:1}
+ #nextDayBtn{--cell:2}
+ #menuCameraReset{--cell:3}
+ #unstuckBtn{--cell:4}
+ #rotateLeft{--cell:5}
+ #rotateRight{--cell:6}
+ #islandMapBtn{--cell:7}
+ #redevelopmentViewBtn{--cell:8}
+ #seaLineBtn{--cell:9}
+ #spaceportBtn{--cell:10}
+ #industryBtn{--cell:11}
+ #kartBtn{--cell:12}
+ #dimensionGateBtn{--cell:13}
+ #battleBtn{--cell:14}
+ #airshowBtn{--cell:15}
+ #festivalViewBtn{--cell:16}
+ #fireworksOverheadBtn{--cell:17}
 }
