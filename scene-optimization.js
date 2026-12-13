@@ -12,6 +12,17 @@ function projectSphere(view,x,y,z,radius){
  const visible=d+radius>.08&&Math.abs(horizontal)<=d*view.tanX+radius*Math.hypot(1,view.tanX)&&Math.abs(vertical)<=d*view.tanY+radius*Math.hypot(1,view.tanY);
  return {visible,depth:d,pixels:view.height*radius/(Math.max(.15,d)*view.tanY)};
 }
+// Test the sight line from the face to the eye against a vertical cylinder.
+// The simulation and collision geometry always keep the original object.
+function blocksFace(eye,px,pz,x,z,height,radius,targetY=1.76){
+ const dx=eye[0]-px,dz=eye[2]-pz,d2=dx*dx+dz*dz;
+ if(d2<.01)return false;
+ const u=((x-px)*dx+(z-pz)*dz)/d2;
+ if(u<=0||u>=1)return false;
+ const y=targetY+(eye[1]-targetY)*u;
+ const clearance=.48*(1-u);
+ return y-clearance<height&&Math.hypot(x-px-u*dx,z-pz-u*dz)<radius+clearance;
+}
 function actorDetail(view,x,z,height=2.5,important=false){
  if(!view)return 1;
  const p=projectSphere(view,x,height*.5,z,height*.82);
@@ -47,11 +58,12 @@ function visibleRanges(chunks,view){
  if(!view)return chunks.map(c=>({first:c.first,count:c.count}));
  const ranges=[];
  for(const c of chunks){
+  if(c.lamp!==undefined&&view.hiddenLamps?.[c.lamp])continue;
   if(!projectSphere(view,c.x,c.y,c.z,c.radius).visible)continue;
   const last=ranges[ranges.length-1];
   if(last&&last.first+last.count===c.first)last.count+=c.count;else ranges.push({first:c.first,count:c.count});
  }
  return ranges;
 }
-window.KomorebiSceneOptimization={createView,projectSphere,actorDetail,partition,visibleRanges};
+window.KomorebiSceneOptimization={blocksFace,createView,projectSphere,actorDetail,partition,visibleRanges};
 })();

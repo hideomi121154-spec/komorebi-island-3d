@@ -5,16 +5,25 @@ const homeLamps=[[-1.35,-4.4],[1.38,3.35],[-4.5,1.8],[-9.0,1.8],[4.35,2.15],[10.
 const cityLamps=[[46.4,-.3],[50,-.5],[56.2,1.6],[60.3,-3.7]];
 const strength=shade=>{let t=Math.max(0,Math.min(1,(shade-.30)/.45));return t*t*(3-2*t)};
 function drawFixtures(b){
+ const ranges=[];
  for(const [x,z] of homeLamps){
+  const first=(b.vertices?.length||0)/9;
   b.cylinder(x,1.06,z,.074,2.12,8,'#65857d');
   b.cylinder(x,.12,z,.14,.24,8,'#aab5a2');
   b.cylinder(x,2.11,z,.16,.094,8,'#596c66');
   b.sphere(x,2.27,z,.15,.20,.15,'#ffeac1',8,12);
   b.cylinder(x,2.49,z,.17,.11,8,'#607870',.075);
+  ranges.push({first,count:(b.vertices?.length||0)/9-first,x,y:1.3,z,radius:1.34,lamp:ranges.length});
  }
+ return ranges;
 }
 function drawEmissive(b){
- for(const [x,z] of homeLamps)b.sphere(x,2.27,z,.157,.205,.157,'#fff1ba',8,12);
+ const bulbs=[];
+ for(const [x,z] of homeLamps){
+  const first=(b.vertices?.length||0)/9;
+  b.sphere(x,2.27,z,.157,.205,.157,'#fff1ba',8,12);
+  bulbs.push({first,count:(b.vertices?.length||0)/9-first});
+ }
  // Extra illuminated panes align with current facade meshes; some rooms remain dark.
  for(let f=0;f<10;f++)for(let j=0;j<5;j++){if((f*3+j)%4===0)continue;
   b.box(65.1-2.14+j*1.07+.32,2.46+f*1.29,-9.8+2.494,.53,.70,.024,(f+j)%3===0?'#b9e7ff':'#ffe2ad');
@@ -25,7 +34,20 @@ function drawEmissive(b){
  for(let f=0;f<3;f++)for(let j=0;j<5;j++){if((f+j)%3===0)continue;
   b.box(58.5-2.64+j*1.32,1.31+f*2.1,-15.5+2.625,.89,1.30,.024,'#c3e8f8');
  }
+ return bulbs;
 }
+// The housing, lit bulb and additive light use the same visibility decision.
+function drawVisible(gl,total,ranges,hidden){
+ let start=0;
+ if(hidden)for(let i=0;i<ranges.length;i++){
+  if(!hidden[i])continue;
+  const {first,count}=ranges[i];
+  if(first>start)gl.drawArrays(gl.TRIANGLES,start,first-start);
+  start=first+count;
+ }
+ if(start<total)gl.drawArrays(gl.TRIANGLES,start,total-start);
+}
+
 function sources(A,B){
  const out=[],warm=[1,.70,.30],cool=[.40,.76,1];
  const add=(kind,x,y,z,rx,rz,color,alpha)=>out.push({kind,x,y,z,rx,rz,color,alpha});
@@ -84,13 +106,15 @@ function createRenderer(gl,list){
  const attributes=[['aCenter',3,0],['aCorner',4,12],['aColor',4,28],['aKind',1,44]].map(([n,size,offset])=>[gl.getAttribLocation(program,n),size,offset]);
  const uniforms=['uView','uProjection','uStrength','uTime'].map(n=>gl.getUniformLocation(program,n));
  const data=mesh(list),buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
- function draw(view,projection,shade,time){
+ // sources() starts with two quads per home lamp.
+ const lampRanges=homeLamps.map((_,i)=>({first:i*12,count:12}));
+ function draw(view,projection,shade,time,hidden){
   const level=strength(shade);if(level<.001)return;
   gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   gl.uniformMatrix4fv(uniforms[0],false,view);gl.uniformMatrix4fv(uniforms[1],false,projection);gl.uniform1f(uniforms[2],level);gl.uniform1f(uniforms[3],time);
   for(const [loc,size,offset] of attributes){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset);}
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-  gl.drawArrays(gl.TRIANGLES,0,data.length/12);
+  drawVisible(gl,data.length/12,lampRanges,hidden);
   gl.depthMask(true);gl.disable(gl.BLEND);for(const [loc] of attributes)gl.disableVertexAttribArray(loc);
  }
  return {draw,count:data.length/12};
@@ -110,5 +134,5 @@ function drawCanvas(ctx,list,project,shade,kind,time=0){
  }
  ctx.restore();
 }
-window.KomorebiNightLights={homeLamps,drawFixtures,drawEmissive,sources,mesh,strength,createRenderer,drawCanvas,vertexShader,fragmentShader};
+window.KomorebiNightLights={drawVisible,homeLamps,drawFixtures,drawEmissive,sources,mesh,strength,createRenderer,drawCanvas,vertexShader,fragmentShader};
 })();

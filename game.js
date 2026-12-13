@@ -235,10 +235,10 @@ function leaveRoom(){
 }
 function drawRoomActors(b,now){
  buildAvatar(b,state.x,state.z,playerFacing,.022+.052*Math.abs(b.stride),false);
- if(indoor.room==='shop')buildAvatar(b,0,-3.24,Math.sin(now*.001)*.09,.018*Math.sin(now*.003),true);
+ if(indoor.room==='shop')buildAvatar(b,0,-3.24,b.speaking?Math.atan2(state.x,state.z+3.24):Math.sin(b.faceTime*.001)*.09,.01,true);
  for(const t of roomTargets[indoor.room]||[])
   b.sphere(t.x,2.2+Math.sin(now*.004)*.10,t.z,.13,.17,.13,t.id==='exit'?'#bdeedb':'#ffe1a5',4,7);
- if(nearest)b.sphere(nearest.x,2.54+Math.sin(now*.003)*.13,nearest.z,.16,.20,.16,'#fff4be',4,7);
+ if(nearest&&!speech.actor)b.sphere(nearest.x,2.54+Math.sin(now*.003)*.13,nearest.z,.16,.20,.16,'#fff4be',4,7);
 }
 
 const randSeed=(seed)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296};
@@ -288,7 +288,58 @@ class MeshBuilder{
  constructor(smoothLighting=false,stream=null){this.vertices=stream||[];this.stream=stream;if(stream)stream.length=0;this.transform=null;this.smoothLighting=smoothLighting;this.architectureDetail=false;this.detailFocus=null;this.characterDetail=false;this.actorLod=1}
  setTransform(x=0,y=0,z=0,yaw=0){this.transform={x,y,z,c:Math.cos(yaw),s:Math.sin(yaw)}}
  clearTransform(){this.transform=null}
- point(p){const t=this.transform;if(!t)return p;return[p[0]*t.c+p[2]*t.s+t.x,p[1]+t.y,-p[0]*t.s+p[2]*t.c+t.z]}
+ // A local neck pivot keeps the hair, face paint and hat on the same rigid head.
+ tiltHead(pitch,pivot){
+  Object.assign(this.transform,{cp:Math.cos(pitch),sp:Math.sin(pitch),pivot});
+ }
+ point(p){
+  const t=this.transform;if(!t)return p;
+  let [x,y,z]=p;
+  if(t.sp){const dy=y-t.pivot;y=t.pivot+dy*t.cp-z*t.sp;z=dy*t.sp+z*t.cp}
+  return [x*t.c+z*t.s+t.x,y+t.y,-x*t.s+z*t.c+t.z];
+ }
+ // Colour patches conform to the head ellipsoid. One fan per layer replaces
+ // stacks of intersecting spheres that protruded when seen from the side.
+ portrait(cx,cy,cz,rx,ry,rz,{time=0,phase=0,gaze=0,talk=false,smile=false,brow='#563630'}={}){
+  const animated=time>0,cycle=(time+phase)%7230;
+  const blink=animated?Math.max(0,1-Math.min(Math.abs(cycle-1760),Math.abs(cycle-6050))/96):0;
+  const open=smile?0:1-blink,ink='#422938',fine=this.actorLod>=.65;
+  const at=(u,v,d)=>[cx+u*rx,cy+v*ry,cz+rz*(Math.sqrt(Math.max(.001,1-u*u-v*v))+d)];
+  const spot=(u,v,w,h,d,col,n=10)=>{
+   const center=at(u,v,d),rgb=color(col);
+   let a=at(u+w,v,d);
+   for(let i=1;i<=n;i++){
+    const angle=2*Math.PI*i/n;
+    const next=at(u+w*Math.cos(angle),v+h*Math.sin(angle),d);
+    this.tri(center,a,next,rgb);a=next;
+   }
+  };
+  const arc=(u,v,w,h,bend,col)=>{
+   const top=(i,s)=>at(u+w*i,v+bend*i*i+s*h*(1-.56*i*i),.025);
+   for(let i=-1;i<.99;i+=.4)this.quad(top(i,-1),top(i+.4,-1),top(i+.4,1),top(i,1),col);
+  };
+  for(const side of [-1,1]){
+   const u=.379*side,v=-.035;
+   spot(side*.61,-.242,.147,.078,.013,'#ffaba0');
+   if(fine)for(const delta of [-.044,.044])spot(side*.61+delta,-.242,.016,.028,.019,'#f37e72',5);
+   arc(u,.30+(talk?.04:0),.133,.024,-.048,brow);
+   if(open<.27){arc(u,v,.14,.032,smile?-.10:.044,ink);continue}
+   spot(u,v,.172,.236*open,.013,ink,14);
+   spot(u,v-.020*open,.146,.192*open,.030,'#fff9ea',14);
+   const x=u+gaze*.045;
+   spot(x,v+.012*open,.126,.201*open,.044,'#4f3030',14);
+   spot(x,v-.07*open,.102,.097*open,.054,'#bb713b');
+   spot(x,v+.035*open,.092,.128*open,.064,'#342432');
+   spot(x-.052,v+.115*open,.048,.054*open,.073,'#ffffff');
+   if(fine)spot(x+.055,v-.081*open,.021,.022*open,.074,'#ffe8a5',6);
+  }
+  const syllable=talk&&animated?.5+.5*Math.sin(time*.017+Math.sin(time*.008)):0;
+  if(syllable>.18||smile){
+   const h=smile?.114:.054+.068*syllable;
+   spot(0,-.40,.146,h,.018,'#8e3d3d',14);
+   spot(0,-.40-h*.46,.092,h*.41,.035,'#ff8b7a');
+  }else arc(0,-.403,.132,.023,.057,'#843c38');
+ }
  tri(a,b,c,col){a=this.point(a);b=this.point(b);c=this.point(c);const ab=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],ac=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];let normal=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]];const len=Math.hypot(...normal)||1;normal=normal.map(n=>n/len);const rgb=typeof col==='string'?color(col):col;if(this.stream){
    this.stream.reserve(27);this.stream.vertex(a,normal,rgb);this.stream.vertex(b,normal,rgb);this.stream.vertex(c,normal,rgb);
   }else for(const p of[a,b,c])this.vertices.push(...p,...normal,...rgb)}
@@ -296,19 +347,21 @@ class MeshBuilder{
  box(x,y,z,w,h,d,col){const x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z0=z-d/2,z1=z+d/2;const p={a:[x0,y0,z0],b:[x1,y0,z0],c:[x1,y0,z1],d:[x0,y0,z1],e:[x0,y1,z0],f:[x1,y1,z0],g:[x1,y1,z1],h:[x0,y1,z1]};this.quad(p.e,p.h,p.g,p.f,col);this.quad(p.a,p.b,p.c,p.d,col);this.quad(p.h,p.d,p.c,p.g,col);this.quad(p.f,p.b,p.a,p.e,col);this.quad(p.e,p.a,p.d,p.h,col);this.quad(p.g,p.c,p.b,p.f,col)}
  cylinder(x,y,z,r,h,segments,col,rTop=r){if(this.actorLod<1)segments=Math.min(segments,Math.max(5,Math.round(segments*this.actorLod)));const y0=y-h/2,y1=y+h/2;for(let i=0;i<segments;i++){const a=i*2*Math.PI/segments,b=(i+1)*2*Math.PI/segments;let p=[x+r*Math.cos(a),y0,z+r*Math.sin(a)],q=[x+r*Math.cos(b),y0,z+r*Math.sin(b)],u=[x+rTop*Math.cos(a),y1,z+rTop*Math.sin(a)],v=[x+rTop*Math.cos(b),y1,z+rTop*Math.sin(b)];let c=typeof col==='string'?color(col):col;this.quad(p,u,v,q,c);this.tri([x,y1,z],v,u,c);this.tri([x,y0,z],p,q,c)}}
  // Smooth ellipsoid normals are analytic and point outward, including rotated models.
- smoothSphere(x,y,z,rx,ry,rz,col,lat=6,lon=9,yaw=0){
+ smoothSphere(x,y,z,rx,ry,rz,col,lat=6,lon=9,yaw=0,roll=0){
   if(this.actorLod<1){lat=Math.min(lat,Math.max(3,Math.round(lat*this.actorLod)));lon=Math.min(lon,Math.max(5,Math.round(lon*this.actorLod)));}
-  const rgb=typeof col==='string'?color(col):col,cs=Math.cos(yaw),sn=Math.sin(yaw),tr=this.transform;
+  const rgb=typeof col==='string'?color(col):col,cs=Math.cos(yaw),sn=Math.sin(yaw),cr=Math.cos(roll),sr=Math.sin(roll),tr=this.transform;
   const rows=[],grid=sphereGrid(lat,lon);this.stream?.reserve((lat-1)*lon*54);
   for(let j=0;j<=lat;j++){
    const row=[];
    for(let i=0;i<=lon;i++){
     const [ux,uy,uz]=grid[j][i];
-    const px=ux*rx,pz=uz*rz,nx=ux/rx,ny=uy/ry,nz=uz/rz;
+    const px=ux*rx*cr-uy*ry*sr,py=uy*ry*cr+ux*rx*sr,pz=uz*rz;
+    const nx=ux/rx*cr-uy/ry*sr,ny=uy/ry*cr+ux/rx*sr,nz=uz/rz;
     let n=[nx*cs+nz*sn,ny,-nx*sn+nz*cs];
+    if(tr?.sp)n=[n[0],n[1]*tr.cp-n[2]*tr.sp,n[1]*tr.sp+n[2]*tr.cp];
     if(tr)n=[n[0]*tr.c+n[2]*tr.s,n[1],-n[0]*tr.s+n[2]*tr.c];
     const length=Math.hypot(...n)||1;
-    row.push([...this.point([x+px*cs+pz*sn,y+uy*ry,z-px*sn+pz*cs]),n[0]/length,n[1]/length,n[2]/length,...rgb]);
+    row.push([...this.point([x+px*cs+pz*sn,y+py,z-px*sn+pz*cs]),n[0]/length,n[1]/length,n[2]/length,...rgb]);
    }rows.push(row);
   }
   for(let j=0;j<lat;j++)for(let i=0;i<lon;i++){
@@ -557,75 +610,131 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  KART.drawStatic(b);
  REDEVELOPMENT.drawStatic(b,state.redevelopmentProgress);
  SEA.drawStatic(b);
- if(visualDetail)NIGHT_LIGHTS?.drawFixtures(b);
  BATTLE.drawStatic(b);
- const data=b.toFloat();if(!SCENE_OPT){staticChunks=[];return data;}const packed=SCENE_OPT.partition(data,softwareGroundCount);staticChunks=packed.chunks;return packed.data;}
+ const start=b.vertices.length;
+ const fixtures=visualDetail?NIGHT_LIGHTS?.drawFixtures(b):null;
+ const data=b.toFloat();if(!SCENE_OPT){staticChunks=[];return data;}const packed=SCENE_OPT.partition(data.subarray(0,start),softwareGroundCount);
+ data.set(packed.data);
+ staticChunks=packed.chunks.concat(fixtures||[]);
+ return data;}
 function buildAvatar(b,x,z,yaw,bob=0,npc=false){
- const gait=npc?0:(b.stride||0),time=b.faceTime||0;
- const blink=time>0&&((time+(npc?1020:0))%3940)<125;
- const talking=npc&&b.speaking;
- b.setTransform(x,.013+bob,z,yaw);
- const tunic=npc?'#e77889':(['#168c70','#d76c48','#8064ba'][state.outfit||0]||'#168c70'),hair=npc?'#99542e':'#392821',face='#ffdbb8',ink='#352b31';
- // Smooth, outward-facing avatar normals; negative red encodes the avatar-only toon material.
- const ell=(x,y,z,rx,ry,rz,c)=>{
-  const rgb=color(c),major=Math.max(rx,ry,rz),near=!!b.detailFocus&&Math.hypot(b.transform.x-b.detailFocus.x,b.transform.z-b.detailFocus.z)<8;
-  const lat=near&&major>=.3?12:major<.12?5:8,lon=near&&major>=.3?18:major<.12?8:12;
-  // The negative red marker keeps the original avatar-only toon material.
-  b.smoothSphere(x,y,z,rx,ry,rz,[-1-rgb[0],rgb[1],rgb[2]],lat,lon);
+ const gait=npc?0:(b.stride||0),time=b.faceTime||0,sec=time*.001;
+ const talking=npc&&b.speaking,phase=npc?2.1:0;
+ const near=!!b.detailFocus&&Math.hypot(x-b.detailFocus.x,z-b.detailFocus.z)<8;
+ const fine=near&&b.actorLod>=.65,animated=time>0;
+ const breath=animated?.014*Math.sin(2.62*sec+phase):0;
+ const glance=animated&&!talking&&!b.listening?Math.sin(1.3*sec+phase)*Math.pow(Math.max(0,Math.sin(.81*sec+phase)),3):0;
+ const greeting=talking&&animated?Math.max(0,1-(b.speechAge||0)/1800):0;
+ const lift=Math.sin(greeting*Math.PI);
+ const tunic=npc?'#e57379':(['#168678','#d45d41','#7662b4'][state.outfit||0]||'#168678');
+ const hair=npc?'#8d422b':'#492b26',fringe=npc?'#ad5432':'#623a2c',skin='#ffdbb7',cream='#fff5d9';
+ const accent=npc?'#b63b51':'#215c5c',trim='#ffbe55',boot=npc?'#99483c':'#304f63';
+ // The negative red tag selects the soft cel shader only on the island characters.
+ const ell=(x,y,z,rx,ry,rz,c,roll=0)=>{
+  const rgb=color(c),r=Math.max(rx,ry,rz);
+  const lat=r>=.45?(near?14:10):r>=.27?7:r>=.10?5:4;
+  const lon=r>=.45?(near?22:16):r>=.27?12:r>=.10?9:7;
+  b.smoothSphere(x,y,z,rx,ry,rz,[-1-rgb[0],rgb[1],rgb[2]],lat,lon,0,roll);
  };
- const lock=(a,c,d,e,col)=>{b.tri(a,c,d,col);b.tri(a,d,c,col);b.tri(a,d,e,col);b.tri(a,e,d,col)};
- for(const side of [-1,1]){
-  const swing=.19*gait*side;
-  ell(side*.17,.36,swing,.145,.29,.15,face);
-  ell(side*.17,.14,swing,.155,.13,.16,'#fff5e3');
-  ell(side*.17,.065,.075+swing,.20,.10,.25,ink);
-  ell(side*.17,.12,.10+swing,.18,.095,.22,'#476579');
-  ell(side*.17,.64,0,.21,.23,.24,npc?'#6b638d':'#c49b63');
- }
- ell(0,.99,0,.39,.43,.30,tunic);
- ell(0,1.17,.19,.24,.23,.13,'#fff3dc');
- ell(0,.97,.29,.025,.31,.025,'#e7d4a7');
- for(const side of [-1,1]){
-  ell(side*.38,1.12,0,.15,.21,.16,'#fff4df');
-  ell(side*.45,.92,.035-.11*gait*side,.12,.20,.13,face);
-  ell(side*.45,.77,.08-.20*gait*side,.13,.12,.13,face);
-  ell(side*.24,.99,.26,.045,.27,.045,npc?'#9c445d':'#855435');
- }
- if(!npc)ell(0,.99,-.30,.35,.36,.19,'#9b5132');
- ell(0,1.39,0,.16,.16,.15,face);
- ell(0,1.84,-.105,.53,.56,.43,hair);
- ell(0,1.75,.13,.48,.46,.43,face);
- for(const side of [-1,1]){
-  ell(side*.47,1.73,.08,.10,.15,.11,face);
-  if(blink)ell(side*.19,1.79,.541,.10,.018,.022,ink);
-  else{
-  ell(side*.19,1.81,.505,.132,.171,.064,ink);
-  ell(side*.19,1.79,.543,.108,.133,.044,'#fffdf5');
-  ell(side*.19,1.79,.577,.079,.115,.033,npc?'#87502d':'#67432c');
-  ell(side*.19,1.80,.600,.049,.079,.019,'#231e27');
-  ell(side*.19-.026,1.85,.617,.032,.037,.012,'#ffffff');
-  ell(side*.19+.025,1.75,.612,.015,.018,.01,'#fff4dc');
+ b.setTransform(x,0,z,yaw);
+ const rise=bob+breath;
+ for(const s of [-1,1]){
+  const swing=.189*gait*s,foot=.095*Math.max(0,s*(b.stepLift||0));
+  ell(s*.174,.35+foot*.62,swing*.5,.131,.246,.14,skin);
+  ell(s*.174,.229+foot,swing,.14,.135,.15,cream);
+  ell(s*.174,.294+foot,swing,.147,.04,.151,tunic);
+  ell(s*.174,.084+foot,swing+.066,.177,.082,.239,'#f6d9a5');
+  ell(s*.174,.146+foot,swing+.064,.177,.118,.228,boot);
+  if(fine){
+   ell(s*.174,.156+foot,swing+.203,.15,.072,.102,cream);
+   for(const d of [0,.061])ell(s*.174,.249+foot-d*.3,swing+.09+d,.088,.016,.023,cream);
   }
-  ell(side*.19,2.025+(talking?.025:0),.45,.116,.028,.035,hair);
-  ell(side*.32,1.60,.432,.087,.043,.026,'#ef9c91');
-  ell(side*.43,1.98,.16,.13,.31,.29,hair);
+  ell(s*.171,.547+rise*.48,swing*.25,.189,.19,.212,npc?'#95415c':'#956040');
+  ell(s*.174,.458+rise*.48,swing*.32,.19,.067,.214,npc?'#c9576b':'#dd9959');
  }
- ell(0,1.68,.568,.047,.048,.035,'#edb48e');
- ell(0,1.55,.526,.092,talking?.057+.024*Math.sin(time*.021):.043,.022,'#9b4e49');
- ell(0,1.565,.543,.057,.013,.012,'#fff0df');
- for(let i=0;i<5;i++){
-  const p=(i-2)*.17, tip=2.00-(i%2)*.075;
-  lock([p-.14,2.24,.26],[p+.12,2.26,.27],[p+.10,2.12,.46],[p-.07,tip,.50],i%2?'#52362a':hair);
- }
+ ell(0,.975+rise,0,.394,.427,.289,tunic);
+ ell(0,.729+rise,0,.38,.126,.274,accent);
+ ell(0,.778+rise,.012,.388,.108,.28,tunic);
  if(npc){
-  ell(-.36,2.20,-.02,.23,.24,.23,hair);
-  ell(.36,2.20,-.02,.23,.24,.23,hair);
-  ell(0,1.26,.31,.12,.07,.04,'#ffe3a2');
+  b.cylinder(0,.716+rise,0,.454,.35,20,'#d1576b',.31);
+  b.cylinder(0,.565+rise,0,.465,.056,20,cream,.45);
+  ell(0,.867+rise,.192,.336,.269,.128,cream);
  }else{
-  b.cylinder(0,2.23,-.035,.61,.065,24,'#b87a36');
-  b.cylinder(0,2.27,-.035,.60,.065,24,'#f4c46e');
-  ell(0,2.35,-.035,.43,.19,.40,'#f6cc7d');
-  b.cylinder(0,2.31,-.035,.425,.065,24,'#895334');
+  // Leather day pack, rolled flap, brass clasp and a half-sun patch.
+  ell(0,.972+rise,-.307,.354,.363,.176,'#874428');
+  ell(0,.968+rise,-.363,.323,.325,.15,'#bd6836');
+  ell(0,1.107+rise,-.432,.325,.177,.113,'#e49749');
+  ell(0,.959+rise,-.529,.057,.079,.027,'#753a29');
+  ell(0,.954+rise,-.554,.034,.035,.013,trim);
+  if(b.actorLod>=.65){
+   ell(0,.807+rise,-.482,.17,.091,.035,'#9a482d');
+   ell(0,.821+rise,-.514,.052,.046,.011,trim);
+   ell(0,.794+rise,-.524,.084,.012,.008,cream);
+  }
+ }
+ for(const s of [-1,1]){
+  const wave=npc&&s===1?lift:0,side=.447+.202*wave,reach=.025-.205*gait*s+.115*wave;
+  const handY=.78+rise+.73*wave;
+  ell(s*.377,1.123+rise+.05*wave,reach*.23,.163,.19,.171,npc?cream:tunic,s*.26);
+  ell(s*.423,1.036+rise+.084*wave,reach*.39,.148,.093,.155,cream,s*.27);
+  ell(s*(side+.414)*.5,(handY+1.042+rise)*.5,reach*.69,.116,.18,.129,skin,s*(.12-.77*wave));
+  ell(s*(side+.065*wave*Math.sin(sec*17)),handY,reach,.131,.133,.134,skin);
+  if(fine)ell(s*(side-.078),handY+.03,reach+.086,.06,.076,.06,skin);
+  if(!npc){
+   ell(s*.258,1.069+rise,.19,.055,.26,.059,'#89452a',-s*.16);
+   ell(s*.239,.984+rise,.251,.06,.039,.02,trim);
+  }
+  ell(s*.118,1.238+rise,.228,.167,.103,.079,cream,s*.47);
+  ell(s*.067,1.077+rise,.304,.045,.116,.033,trim,s*.35);
+ }
+ ell(0,1.159+rise,.315,.066,.066,.04,npc?accent:trim);
+ for(const height of [.875,.963])ell(0,height+rise,.3,.025,.025,.017,npc?accent:cream);
+ ell(0,1.373+rise,0,.155,.165,.153,skin);
+ b.setTransform(x,rise,z,yaw+.15*glance+.034*gait);
+ const nod=animated&&talking?.045*Math.sin(sec*7):0;
+ b.tiltHead(-.079+nod+.028*Math.abs(gait),1.37);
+ ell(0,1.871,-.093,.555,.532,.474,hair);
+ ell(0,1.791,.088,.536,.495,.472,skin);
+ b.portrait(0,1.791,.088,.536,.495,.472,{time,phase:npc?2780:0,gaze:glance,talk:talking,smile:lift>.75,brow:hair});
+ ell(0,1.682,.554,.036,.028,.021,'#ea9873');
+ for(const s of [-1,1]){
+  ell(s*.509,1.693,.073,.1,.134,.095,skin);
+  ell(s*.534,1.693,.14,.045,.067,.029,'#f3a389');
+  ell(s*.451,1.966,.146,.116,.266,.248,hair,s*.1);
+  ell(s*.462,1.936,.267,.077,.221,.114,fringe,s*.18);
+  if(npc){
+   ell(s*.407,2.176,-.173,.221,.219,.21,hair);
+   ell(s*.405,2.205,-.126,.204,.192,.194,fringe);
+   ell(s*.436,2.133,.039,.122,.064,.057,'#ffba56',s*.48);
+   ell(s*.523,1.607,.127,.041,.057,.04,trim);
+  }
+ }
+ // Layered, swept bangs sit below the hat, clear of the eyebrow line.
+ ell(-.289,2.092,.317,.151,.215,.129,hair,-.79);
+ ell(-.12,2.116,.359,.151,.24,.113,fringe,-.99);
+ ell(.118,2.138,.355,.137,.193,.106,hair,-.70);
+ ell(.293,2.112,.305,.159,.219,.128,fringe,.75);
+ if(!npc){
+  for(const s of [-1,1]){
+   ell(s*.331,1.736,-.392,.126,.206,.075,hair,-s*.29);
+   ell(s*.147,1.645,-.458,.128,.168,.063,hair,-s*.22);
+  }
+  // Wide woven brim, ocean-coloured ribbon and a five-petal beach daisy.
+  b.cylinder(0,2.204,-.045,.657,.055,32,'#c48745',.674);
+  b.cylinder(0,2.242,-.045,.681,.045,32,'#ffd48b',.651);
+  b.cylinder(0,2.274,-.045,.64,.023,32,'#f6bf68',.54);
+  ell(0,2.342,-.043,.454,.21,.446,'#ffd17b');
+  b.cylinder(0,2.339,-.045,.493,.104,32,accent,.475);
+  b.cylinder(0,2.392,-.045,.475,.018,32,'#66bd9b',.457);
+  if(fine)for(let i=0;i<22;i++){
+   const a=i*Math.PI/11;
+   ell(.563*Math.cos(a),2.289,.563*Math.sin(a)-.045,.017,.007,.012,'#ffe2a1');
+  }
+  for(let i=0;i<5;i++){
+   const a=2*Math.PI*i/5;
+   ell(.298+.081*Math.sin(a),2.396+.081*Math.cos(a),.379-.05*Math.sin(a),.047,.069,.041,cream,-a);
+  }
+  ell(.305,2.396,.423,.061,.063,.048,'#ff9d24');
  }
  b.clearTransform();
 }
@@ -705,18 +814,24 @@ function buildFishingGeometry(b,now){
 
 const dynamicStream=new VertexStream();
 function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBuilder(!!battleSession?.active,dynamicStream);
- b.faceTime=reducedMotion?0:now;b.speaking=!reducedMotion&&speech.actor==='npc';
+ b.faceTime=reducedMotion?0:now;b.speaking=speech.actor===(indoor.room?'clerk':'mimi');
+ if(b.speaking&&speech.started===null)speech.started=now;
+ b.speechAge=Math.max(0,now-speech.started);
+ b.listening=!!speech.actor;
+ b.stepLift=reducedMotion?0:walkAmount*Math.cos(stepPhase);
  b.stride=reducedMotion?0:walkAmount*Math.sin(stepPhase);
- if(!overviewMode&&!walkingSlow&&useEnhancedGraphics())b.detailFocus={x:camFocus.x,z:camFocus.z};if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}
+ if(!overviewMode&&(!walkingSlow||cameraZoom<.60)&&useEnhancedGraphics())b.detailFocus={x:camFocus.x,z:camFocus.z};if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}
  const lodFor=(x,z,height,important=false)=>SCENE_OPT?.actorDetail(sceneView,x,z,height,important)??1;
  const drawActor=(x,z,height,important,draw)=>{const tier=lodFor(x,z,height,important);if(tier>0){b.actorLod=sceneView&&tier===1&&SCENE_OPT.projectSphere(sceneView,x,height/2,z,height*.5).pixels<155?(sceneView.slow?.54:.68):tier;draw();b.actorLod=1;}};
+ const facing=(angle)=>angle+.32*Math.sin(dialogueYaw-angle)*dialogueBlend;
  const bounce=reducedMotion?0:.016+.012*Math.sin(now*.0025)+.062*Math.abs(b.stride);
- if(!railRide.active&&!KART.active())drawActor(state.x,state.z,2.5,true,()=>buildAvatar(b,state.x,state.z,playerFacing,bounce,false));
- drawActor(1.9,.9,2.5,speech.actor==='npc',()=>buildAvatar(b,1.9,.9,b.speaking?Math.atan2(state.x-1.9,state.z-.9):Math.sin(b.faceTime*.00031)*.65,.014+.014*Math.sin(b.faceTime*.002),true));
+ if(!railRide.active&&!KART.active())drawActor(state.x,state.z,2.5,true,()=>buildAvatar(b,state.x,state.z,b.speaking?facing(Math.atan2(1.9-state.x,.9-state.z)):playerFacing,bounce,false));
+ drawActor(1.9,.9,2.5,b.speaking,()=>buildAvatar(b,1.9,.9,b.speaking?facing(Math.atan2(state.x-1.9,state.z-.9)):Math.sin(b.faceTime*.00031)*.65,.014+.014*Math.sin(b.faceTime*.002),true));
  // Rendering LOD only: resident paths and collision use the unchanged full simulation.
  b.smoothLighting=visualDetail;b.characterDetail=useEnhancedGraphics();
- if(mokoPose)drawActor(mokoPose.x,mokoPose.z,2.2,speech.actor==='moko',()=>MOKO.draw(b,mokoPose,speech.actor==='moko'?Math.atan2(state.x-mokoPose.x,state.z-mokoPose.z):null,now));
+ if(mokoPose&&(speech.actor==='moko'||!sceneView?.blocksFace?.(mokoPose.x,mokoPose.z,2.2,.62,1.25)))drawActor(mokoPose.x,mokoPose.z,2.2,speech.actor==='moko',()=>MOKO.draw(b,mokoPose,speech.actor==='moko'?Math.atan2(state.x-mokoPose.x,state.z-mokoPose.z):null,now));
  window.KomorebiIslandLife?.drawDynamic(b,now,{lodFor:(x,z,h)=>{
+  if(sceneView?.blocksFace?.(x,z,h,.57,1.08))return 0;
   const tier=lodFor(x,z,h);
   if(!tier||!sceneView)return tier;
   const pixels=SCENE_OPT.projectSphere(sceneView,x,h/2,z,h*.5).pixels;
@@ -733,7 +848,7 @@ function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBui
  });
  if(state.furniture>0)buildBench(b,-7.75,-1.65);
  if(state.houseLevel>=2){b.sphere(-8.15,.76,-5.2,.38,.45,.38,'#f7cba5',5,7);b.cylinder(-8.1,.24,-5.2,.23,.4,8,'#9e8667')}
- if(nearest){let t=now*.003;const x=nearest.x,z=nearest.z;let py=2.6+.15*Math.sin(t);b.sphere(x,py,z,.18,.23,.18,'#fff3a7',4,6);b.sphere(x,py,z,.09,.12,.09,'#ffe08d',4,6)}
+ if(nearest&&!speech.actor){let t=now*.003;const x=nearest.x,z=nearest.z;let py=2.6+.15*Math.sin(t);b.sphere(x,py,z,.18,.23,.18,'#fff3a7',4,6);b.sphere(x,py,z,.09,.12,.09,'#ffe08d',4,6)}
  buildFishingGeometry(b,now);
  if(watering.active)window.KomorebiWatering?.draw(b,now,watering,state,farmPlots[watering.index]);
  REDEVELOPMENT.drawDynamic(b,now,state.redevelopmentProgress);
@@ -772,24 +887,27 @@ function buildCityNightLights(){
  for(let row=0;row<6;row++)for(let i=0;i<4;i++){if((row+i)%3===0)continue;b.box(58.3-1.08+i*.72,1.35+row*1.85,-8.2+1.71,.61,1.31,.025,'#bce8ff');}
  for(const [x,z] of [[46.4,-.3],[50,-.5],[56.2,1.6],[60.3,-3.7]])b.sphere(x,2.49,z,.19,.20,.19,'#ffe6a5',5,6);
  const A=SEA.A,B=SEA.B;if(A&&B)for(let i=1;i<16;i++){const t=i/16,x=A.x+(B.x-A.x)*t,z=A.z+(B.z-A.z)*t;b.sphere(x,2.05,z,.10,.10,.10,'#ffd58b',4,5);}
- if(visualDetail)NIGHT_LIGHTS?.drawEmissive(b);
+ if(visualDetail)lampBulbs=NIGHT_LIGHTS?.drawEmissive(b)||[];
  return b.toFloat();
 }
 function getNightMesh(){return cityNightData||(cityNightData=buildCityNightLights());}
-function drawCityNightLights(now,shade){
+let lampBulbs=[];
+function drawCityNightLights(now,shade,hidden){
  if(shade<.35||indoor.room||battleSession?.active)return;
  if(!cityNightBuffer){const data=getNightMesh();cityNightBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cityNightBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);cityNightCount=data.length/9;}
  gl.uniform1f(uLight,0);
  gl.uniform1f(uOpacity,Math.min(1,(shade-.35)*4.5));
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
- bindGeometry(cityNightBuffer);gl.drawArrays(gl.TRIANGLES,0,cityNightCount);
+ bindGeometry(cityNightBuffer);
+ if(hidden&&lampBulbs.length)NIGHT_LIGHTS.drawVisible(gl,cityNightCount,lampBulbs,hidden);
+ else gl.drawArrays(gl.TRIANGLES,0,cityNightCount);
  gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(uOpacity,1);gl.uniform1f(uLight,shade);
 }
 
 function buildRocketDynamic(now){const b=new MeshBuilder();SPACE.drawRocket(b,now);return b.toFloat()}
 let ctx2d=null, softwareWorld=null, lastSoftwareDraw=0,viewFov=48;
 let gl=null,prog=null,positionLoc=-1,normalLoc=-1,colorLoc=-1,uView=null,uProj=null,uFog=null,uLight=null,uFestivalTint=null,uFestivalGlow=null,uOpacity=null,uBattleLook=null,uDetail=null,uSurface=null,uSceneTime=null,uEye=null,uSkyTint=null,uActors=null,uCoastHome=null,uCoastCity=null,festivalRenderer=null,worldFestivalRenderer=null,skyRenderer=null,worldBuffer=null,dynamicBuffer=null,rocketBuffer=null,worldVerts=0,camFocus={x:state.x,z:state.z},overviewMode=false,seaLineOverview=(typeof location!=='undefined'&&new URLSearchParams(location.search).get('view')==='sealine'),cameraZoom=1,cameraPitch=0,cameraYaw=seaLineOverview?0:.48,festivalShow=false,festivalStartedAt=0,lastRareBurstKey=null,fireworksAudio=null,airshowLookAmount=0,airshowTarget={x:0,y:38,z:-15},airshowAutoDay=null,rocketCameraActive=false,rocketCameraMode='pad',rocketViewOrigin=null,rocketPriorView=null,industrialOverview=false;
-const vShader=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;uniform mat4 uProjection;uniform mat4 uView;uniform mediump float uBattleLook;varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;void main(){vec4 p=uView*vec4(aPos,1.0);gl_Position=uProjection*p;vec3 n=normalize(aNormal);vec3 sunDir=normalize(vec3(0.5,0.92,0.45));float sun=max(0.0,dot(n,sunDir));float skyFill=0.5+0.5*n.y;float ambient=mix(0.64,0.81,skyFill);float diffuse=0.31*sun;float bounce=0.045*max(0.0,-n.y);if(aColor.r<0.0){vec3 base=vec3(-aColor.r-1.0,aColor.gb);float band=mix(0.76,1.04,smoothstep(0.18,0.38,sun));vec3 eyeDir=normalize(-p.xyz);vec3 viewNormal=normalize(mat3(uView)*n);float rim=1.0-smoothstep(0.08,0.28,abs(dot(viewNormal,eyeDir)));vColor=mix(base*band,base*0.34,rim*0.72);}else{vColor=aColor*(ambient+diffuse+bounce);}if(uBattleLook>0.5){vec3 key=normalize(vec3(-0.55,0.85,0.38));vec3 fill=normalize(vec3(0.65,0.4,-0.7));float direct=max(dot(n,key),0.0);float back=max(dot(n,fill),0.0);vec3 vn=normalize(mat3(uView)*n);float rim=pow(1.0-clamp(abs(dot(vn,normalize(-p.xyz))),0.0,1.0),3.0);vColor=aColor*(vec3(0.52,0.60,0.65)+vec3(0.52,0.43,0.30)*direct+vec3(0.07,0.13,0.12)*back)+vec3(0.055,0.075,0.045)*rim;}vWorld=aPos;vNormal=n;vDepth=-p.z;}`;
+const vShader=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;uniform mat4 uProjection;uniform mat4 uView;uniform mediump float uBattleLook;varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;void main(){vec4 p=uView*vec4(aPos,1.0);gl_Position=uProjection*p;vec3 n=normalize(aNormal);vec3 sunDir=normalize(vec3(0.5,0.92,0.45));float sun=max(0.0,dot(n,sunDir));float skyFill=0.5+0.5*n.y;float ambient=mix(0.64,0.81,skyFill);float diffuse=0.31*sun;float bounce=0.045*max(0.0,-n.y);if(aColor.r<0.0){vec3 base=vec3(-aColor.r-1.0,aColor.gb);float band=mix(0.83,1.045,smoothstep(0.0,0.72,sun));vec3 eyeDir=normalize(-p.xyz);vec3 viewNormal=normalize(mat3(uView)*n);float rim=1.0-smoothstep(0.08,0.28,abs(dot(viewNormal,eyeDir)));vColor=mix(base*band,base*0.52,rim*0.48);}else{vColor=aColor*(ambient+diffuse+bounce);}if(uBattleLook>0.5){vec3 key=normalize(vec3(-0.55,0.85,0.38));vec3 fill=normalize(vec3(0.65,0.4,-0.7));float direct=max(dot(n,key),0.0);float back=max(dot(n,fill),0.0);vec3 vn=normalize(mat3(uView)*n);float rim=pow(1.0-clamp(abs(dot(vn,normalize(-p.xyz))),0.0,1.0),3.0);vColor=aColor*(vec3(0.52,0.60,0.65)+vec3(0.52,0.43,0.30)*direct+vec3(0.07,0.13,0.12)*back)+vec3(0.055,0.075,0.045)*rim;}vWorld=aPos;vNormal=n;vDepth=-p.z;}`;
 const fShader=`precision mediump float;
 uniform vec4 uSunAmber;
 uniform vec4 uGrassHaze;
@@ -1184,7 +1302,19 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  const aspect=canvas.width/canvas.height;
  const baseDistance=industrialOverview?(aspect<.70?142:100):launchView?(aspect<.70?32:27):travelPoint?21:seaLineOverview?(aspect<.70?116:90):fishingActive?(aspect<.70?14.4:12.1):(overviewMode&&!roomActive?(state.currentIsland==='commerce'?(aspect<.70?59:47):(aspect<.70?47:37)):(aspect<.70?26.0:20.5));
   const walkingView=!(roomActive||industrialOverview||seaLineOverview||overviewMode||launchView||travelPoint||fishingActive||festivalShow||KART.active()||battleSession?.active||airshowStatus?.active);
-  const distance=(walkingView?(aspect<.70?14.2:12.4):baseDistance)*cameraZoom;
+  // A two-shot follows the conversation only. Never overwrite the touch camera.
+ const chatting=walkingView&&speech.actor==='mimi';
+ if(!walkingView)dialogueBlend=0;
+ else if(chatting||dialogueBlend){
+  if(chatting&&dialogueBlend===0){
+   dialogueYaw=Math.atan2(state.z-.9,1.9-state.x);
+   if(Math.cos(dialogueYaw-viewHeading())<0)dialogueYaw+=Math.PI;
+  }
+  const target=chatting?1:0;
+  dialogueBlend=reducedMotion?target:target+(dialogueBlend-target)*Math.exp(-13*Math.min(.25,elapsed));
+  if(Math.abs(dialogueBlend-target)<.002)dialogueBlend=target;
+ }
+ const distance=(walkingView?(aspect<.70?14.2:12.4):baseDistance)*cameraZoom;
  const scenicAngle=viewHeading();
   const baseHeight=walkingView?(aspect<.70?7.9:7.5)*Math.sqrt(cameraZoom):industrialOverview?(aspect<.70?84:62):fishingActive?9.2:(seaLineOverview?66:overviewMode?(state.currentIsland==='commerce'?36:32):14.6);
   const pitch=clamp(cameraPitch,-1.25,1.40);
@@ -1199,6 +1329,17 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   const kartCamera=KART.camera();const battleCamera=battleSession?.active?BATTLE.camera(battleSession,now):null;
   const eye=battleCamera?battleCamera.eye:kartCamera?kartCamera.eye:roomActive?(aspect<.70?[0,12.3,20.7]:[0,8.2,13.6]):spectator?spectator.eye:travelPoint?[camFocus.x-8.5,12.5,camFocus.z+18.5]:[camFocus.x+Math.sin(scenicAngle)*distance*Math.cos(pitch),walkingView?Math.max(1.55,baseHeight+distance*Math.sin(pitch)):baseHeight+distance*Math.sin(pitch),camFocus.z+Math.cos(scenicAngle)*distance*Math.cos(pitch)];
  const center=battleCamera?battleCamera.center:kartCamera?kartCamera.center:roomActive?[0,.95,-.35]:spectator?spectator.center:[camFocus.x,walkingView?.92+clamp(-cameraPitch-.4,0,1)*16:clamp(-cameraPitch,0,1.25)*28,camFocus.z];
+ if(dialogueBlend>0){
+  const mx=(state.x+1.9)*.5,mz=(state.z+.9)*.5;
+  const separation=Math.hypot(state.x-1.9,state.z-.9);
+  const span=Math.max(5.5,(separation+1.81)/(.85*aspect));
+  const lookout=[mx+span*Math.sin(dialogueYaw),1.55+span*.21,mz+span*Math.cos(dialogueYaw)];
+  const aim=[mx,aspect<.7?1.4:1.18,mz];
+  for(let i=0;i<3;i++){
+   eye[i]+=(lookout[i]-eye[i])*dialogueBlend;
+   center[i]+=(aim[i]-center[i])*dialogueBlend;
+  }
+ }
  // Smoothly TRACK THE SKY with the gaze only. Never teleport the character.
  const canTrackAirshow=airshowAllowed&&!spectator&&!kartCamera&&!battleCamera;
  const airshowGoal=canTrackAirshow?(airshowStatus?.look||0):0;
@@ -1218,6 +1359,12 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   updateSpeechPosition(eye,center,aspect,viewFov*Math.PI/180);
  const sceneView=SCENE_OPT?.createView(lookAt(eye,center,[0,1,0]),viewFov*Math.PI/180,aspect,canvas.clientHeight||canvas.height,{slow:walkingSlow,focus:!overviewMode&&!seaLineOverview&&!industrialOverview?{x:state.x,z:state.z}:null})||null;
  if(shownFestival!==(festivalShow&&!roomActive))updateClockHud();
+ if(sceneView&&walkingView&&(dialogueBlend>.1||cameraZoom<.72)){
+  const subjects=[[state.x,state.z]];
+  if(dialogueBlend>.1)subjects.push([1.9,.9]);
+  sceneView.blocksFace=(x,z,h,r,y)=>subjects.some(([px,pz])=>SCENE_OPT.blocksFace(eye,px,pz,x,z,h,r,y));
+  sceneView.hiddenLamps=NIGHT_LIGHTS?.homeLamps.map(([x,z])=>sceneView.blocksFace(x,z,2.54,.19));
+ }
  const sceneMinutes=battleSession?.active?13*60+45:festivalShow&&!roomActive?22*60+30:airshowDemo?12*60:(previewLighting??state.timeMinutes);const lighting=DAYLIGHT.paletteAt(sceneMinutes);
  const weather=ART&&!roomActive&&!battleSession?.active&&useEnhancedGraphics()?ART.atmosphere(sceneMinutes,climate,lighting):null;
  if(weather){lighting.fog=weather.fog;lighting.top=weather.top;}
@@ -1285,7 +1432,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);
  bindGeometry(dynamicBuffer);gl.drawArrays(gl.TRIANGLES,0,d.length/9);
  gl.uniform1f(uDetail,0); // Emissive city lights retain their original color.
-  if(!battleSession?.active)drawCityNightLights(now,indoorShade);
+  if(!battleSession?.active)drawCityNightLights(now,indoorShade,sceneView?.hiddenLamps);
  // Separate transparent rocket pass; smoke, village and launch tower stay opaque.
  const shipOpacity=battleSession?.active?0:SPACE.phase(now).opacity;
  if(shipOpacity>0){
@@ -1299,7 +1446,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   }
  }
  if(enhanced&&nightRenderer&&indoorShade>.30){
-  nightRenderer.draw(lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),indoorShade,reducedMotion?0:(now*.001)%(20*Math.PI));
+  nightRenderer.draw(lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),indoorShade,reducedMotion?0:(now*.001)%(20*Math.PI),sceneView?.hiddenLamps);
   gl.useProgram(prog);
  }
  if(!roomActive&&!battleSession?.active&&worldFestivalRenderer){const launchOrigin=state.currentIsland==='commerce'?[52,-4]:[11,-5];worldFestivalRenderer.draw(festivalClock,fireworksIntensity,launchOrigin,lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),canvas.width/Math.max(1,canvas.clientWidth||1),reducedMotion)}
@@ -1651,10 +1798,12 @@ function interact(){if(paused||battleSession?.active)return;if(indoor.room){inte
 
 
 // NPC speech follows the same camera projection as the 3D island (including Canvas2D fallback).
-const speech={actor:null};
+const speech={actor:null,started:0};
+let dialogueBlend=0,dialogueYaw=0;
 const speechAnchors={clerk:[0,2.97,-3.24],mimi:[1.9,2.95,.9],moko:[mokoPose.x,2.37,mokoPose.z]};
 function showSpeech(actor,name,message){
  if(!speechAnchors[actor])return;
+ if(speech.actor!==actor)speech.started=null;
  speech.actor=actor;
  $('speechName').textContent=name;
  $('speechText').textContent=message;
