@@ -350,22 +350,29 @@ class MeshBuilder{
  smoothSphere(x,y,z,rx,ry,rz,col,lat=6,lon=9,yaw=0,roll=0){
   if(this.actorLod<1){lat=Math.min(lat,Math.max(3,Math.round(lat*this.actorLod)));lon=Math.min(lon,Math.max(5,Math.round(lon*this.actorLod)));}
   const rgb=typeof col==='string'?color(col):col,cs=Math.cos(yaw),sn=Math.sin(yaw),cr=Math.cos(roll),sr=Math.sin(roll),tr=this.transform;
-  const rows=[],grid=sphereGrid(lat,lon);this.stream?.reserve((lat-1)*lon*54);
-  for(let j=0;j<=lat;j++){
-   const row=[];
-   for(let i=0;i<=lon;i++){
-    const [ux,uy,uz]=grid[j][i];
-    const px=ux*rx*cr-uy*ry*sr,py=uy*ry*cr+ux*rx*sr,pz=uz*rz;
-    const nx=ux/rx*cr-uy/ry*sr,ny=uy/ry*cr+ux/rx*sr,nz=uz/rz;
-    let n=[nx*cs+nz*sn,ny,-nx*sn+nz*cs];
-    if(tr?.sp)n=[n[0],n[1]*tr.cp-n[2]*tr.sp,n[1]*tr.sp+n[2]*tr.cp];
-    if(tr)n=[n[0]*tr.c+n[2]*tr.s,n[1],-n[0]*tr.s+n[2]*tr.c];
-    const length=Math.hypot(...n)||1;
-    row.push([...this.point([x+px*cs+pz*sn,y+py,z-px*sn+pz*cs]),n[0]/length,n[1]/length,n[2]/length,...rgb]);
-   }rows.push(row);
+  // Both sinks copy each triangle immediately. Reuse vertex slots across
+  // ellipsoids instead of allocating coordinate and normal arrays per sample.
+  const slots=this.sphereSlots??=[];const grid=sphereGrid(lat,lon);
+  this.stream?.reserve((lat-1)*lon*54);
+  const c=tr?.c??1,s=tr?.s??0,tx=tr?.x??0,ty=tr?.y??0,tz=tr?.z??0;
+  const cp=tr?.cp??1,sp=tr?.sp??0,pivot=tr?.pivot??0;
+  const width=lon+1;
+  for(let j=0;j<=lat;j++)for(let i=0;i<=lon;i++){
+   const u=grid[j][i],ux=u[0],uy=u[1],uz=u[2];
+   const px=ux*rx*cr-uy*ry*sr,py=uy*ry*cr+ux*rx*sr,pz=uz*rz;
+   const nx=ux/rx*cr-uy/ry*sr,ny=uy/ry*cr+ux/rx*sr,nz=uz/rz;
+   const hx=x+px*cs+pz*sn,hy=y+py-pivot,hz=z-px*sn+pz*cs;
+   const zTilt=hy*sp+hz*cp;
+   const vx=nx*cs+nz*sn,vz=-nx*sn+nz*cs,normalZ=ny*sp+vz*cp;
+   // Rigid rotations preserve length, so normalize in model space.
+   const inv=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1);
+   const v=slots[j*width+i]??=new Array(9);
+   v[0]=hx*c+zTilt*s+tx;v[1]=pivot+hy*cp-hz*sp+ty;v[2]=-hx*s+zTilt*c+tz;
+   v[3]=(vx*c+normalZ*s)*inv;v[4]=(ny*cp-vz*sp)*inv;v[5]=(-vx*s+normalZ*c)*inv;
+   v[6]=rgb[0];v[7]=rgb[1];v[8]=rgb[2];
   }
   for(let j=0;j<lat;j++)for(let i=0;i<lon;i++){
-   const a=rows[j][i],b=rows[j][i+1],d=rows[j+1][i],e=rows[j+1][i+1];
+   const k=j*width+i,a=slots[k],b=slots[k+1],d=slots[k+width],e=slots[k+width+1];
    if(this.stream){
     if(j>0)this.stream.triangle(a,e,b);
     if(j<lat-1)this.stream.triangle(a,d,e);

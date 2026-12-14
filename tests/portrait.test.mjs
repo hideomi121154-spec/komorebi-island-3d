@@ -64,3 +64,17 @@ test('portrait sight line skips the foreground pole, never a pole behind the pla
   [{first:12,count:12},{first:24,count:12},{first:36,count:12}],[false,true,true]);
  assert.deepEqual(calls,[[0,24],[48,102]]);
 });
+
+test('reusing sphere slots preserves the prior mesh and matches the neck pivot on the next one',()=>{
+ const b=new MeshBuilder(true);
+ b.smoothSphere(0,1,0,.3,.2,.4,'#123456',4,8);
+ const first=b.toFloat().slice(),slot=b.sphereSlots[0];
+ b.setTransform(1,.2,-1,.63);b.tiltHead(-.32,1.4);
+ b.smoothSphere(0,1.8,.2,.5,.45,.4,'#abcdef',8,16,.31,-.4);
+ const data=b.toFloat();
+ assert.equal(b.sphereSlots[0],slot);
+ assert.deepEqual(data.slice(0,first.length),first);
+ const x=.45*Math.sin(-.4),y=-.45*Math.cos(-.4);
+ const south=b.point([x*Math.cos(.31),1.8+y,.2-x*Math.sin(.31)]);
+ for(let k=0;k<3;k++)assert.ok(Math.abs(data[first.length+k]-south[k])<1e-6);
+});
