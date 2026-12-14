@@ -23,6 +23,22 @@ function blocksFace(eye,px,pz,x,z,height,radius,targetY=1.76){
  const clearance=.48*(1-u);
  return y-clearance<height&&Math.hypot(x-px-u*dx,z-pz-u*dz)<radius+clearance;
 }
+// Segment vs expanded wall bounds. Unlike a centre-point test this also
+// handles the camera entering a building when the player faces out to sea.
+function blocksBuilding(eye,x,z,c){
+ const [w,h,d]=c.building;
+ let near=0,far=1;
+ for(const [from,to,min,max] of [[x,eye[0],c.x-w,c.x+w],[z,eye[2],c.z-d,c.z+d],[1.48,eye[1],0,h]]){
+  if(Math.abs(to-from)<.0001){
+   if(from<min||from>max)return false;
+   continue;
+  }
+  const a=(min-from)/(to-from),b=(max-from)/(to-from);
+  near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b));
+  if(near>far)return false;
+ }
+ return far>.025;
+}
 function actorDetail(view,x,z,height=2.5,important=false){
  if(!view)return 1;
  const p=projectSphere(view,x,height*.5,z,height*.82);
@@ -58,6 +74,9 @@ function visibleRanges(chunks,view){
  if(!view)return chunks.map(c=>({first:c.first,count:c.count}));
  const ranges=[];
  for(const c of chunks){
+  if(c.course&&view.hideCourse)continue;
+  if(c.building&&view.blocksBuilding?.(c))continue;
+  if(c.tree&&view.blocksTree?.(c))continue;
   if(c.lamp!==undefined&&view.hiddenLamps?.[c.lamp])continue;
   if(!projectSphere(view,c.x,c.y,c.z,c.radius).visible)continue;
   const last=ranges[ranges.length-1];
@@ -65,5 +84,5 @@ function visibleRanges(chunks,view){
  }
  return ranges;
 }
-window.KomorebiSceneOptimization={blocksFace,createView,projectSphere,actorDetail,partition,visibleRanges};
+window.KomorebiSceneOptimization={blocksFace,blocksBuilding,createView,projectSphere,actorDetail,partition,visibleRanges};
 })();

@@ -144,10 +144,16 @@ function roadQuad(b,a,c,half,y,col){
 const oldWalk=E.canWalk;
 E.canWalk=(x,z)=>oldWalk(x,z)||((x-LAND.x)**2/(LAND.rx-.6)**2+(z-LAND.z)**2/(LAND.rz-.6)**2<1);
 function drawTerrain(b){
+ drawBase(b);
+ drawTrack(b);
+}
+function drawBase(b){
  b.ellipseDisc(LAND.x,-.17,LAND.z,LAND.rx+1.2,LAND.rz+1.2,'#efdab2',48);
  b.ellipseDisc(LAND.x,-.041,LAND.z,LAND.rx,LAND.rz,'#9ccc91',48);
  // Ground route toward the industrial area, with an obvious visual link to the island.
  roadQuad(b,{x:36,z:43},{x:36,z:56},2.8,.045,'#d8c4a8');
+}
+function drawTrack(b){
   // Reinforced seawall bridge supports beneath the outer circuit.
   for(let i=0;i<STEPS;i+=12){
    const p=points[i];b.cylinder(p.x,-.19,p.z,.32,.74,6,'#a6c6c9');
@@ -534,5 +540,5 @@ function bindControls(onQuit){
  if(typeof window!=='undefined')window.addEventListener('blur',()=>Object.keys(controls).forEach(k=>controls[k]=false));
 }
 const places=[{id:'kartTrack',x:34,z:60,r:3.0,icon:'🏎️',name:'フリーダム群島グランプリ'}];
-window.KomorebiKart={CENTER,LAND,WIDTH,LAPS,length,COURSE_BOUNDS,ITEM_DISTANCES,JUMP_DISTANCES,ITEM_TYPES,SPONSORS,VENUES,venuePosition,forecastGrid,places,at,roadNearest,useItem,drawTerrain,drawStatic,drawDynamic,start,stop,rescue,toggleAuto,setInput,active:()=>race.active,finished:()=>race.finished,camera,step,bindControls,keyInput,getState:()=>({active:race.active,finished:race.finished,spectator:race.spectator,grid:race.grid.map(x=>({...x})),finishOrder:[...race.finishOrder],item:race.item,pickups:race.pickups,shield:race.shield,star:race.star,jumpTimer:race.jumpTimer,jumps:race.jumps,lap:race.player?Math.min(LAPS,1+Math.floor((race.player.distance-START)/length)):0,autoDrive:race.autoDrive,offTrackTime:race.offTrackTime,place:race.placement,elapsed:race.elapsed,player:race.player&&{...race.player},opponents:race.opponents.map(a=>({...a}))})};
+window.KomorebiKart={CENTER,LAND,WIDTH,LAPS,length,COURSE_BOUNDS,ITEM_DISTANCES,JUMP_DISTANCES,ITEM_TYPES,SPONSORS,VENUES,venuePosition,forecastGrid,places,at,roadNearest,useItem,drawTerrain,drawBase,drawTrack,drawStatic,drawDynamic,start,stop,rescue,toggleAuto,setInput,active:()=>race.active,finished:()=>race.finished,camera,step,bindControls,keyInput,getState:()=>({active:race.active,finished:race.finished,spectator:race.spectator,grid:race.grid.map(x=>({...x})),finishOrder:[...race.finishOrder],item:race.item,pickups:race.pickups,shield:race.shield,star:race.star,jumpTimer:race.jumpTimer,jumps:race.jumps,lap:race.player?Math.min(LAPS,1+Math.floor((race.player.distance-START)/length)):0,autoDrive:race.autoDrive,offTrackTime:race.offTrackTime,place:race.placement,elapsed:race.elapsed,player:race.player&&{...race.player},opponents:race.opponents.map(a=>({...a}))})};
 })();

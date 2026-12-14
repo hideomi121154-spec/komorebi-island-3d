@@ -34,6 +34,7 @@ if(!REDEVELOPMENT)throw Error('redevelopment3d.js is required');
 const SEA=window.KomorebiSeaLine;
 if(!SEA)throw Error('sealine3d.js is required');
 const NIGHT_LIGHTS=window.KomorebiNightLights||null;
+const WATER=window.IslandWater;
 const NATURE=window.KomorebiNature||null;
 const ART=window.IslandArt;
 const previewQuery=typeof location==='undefined'?'':location.search;
@@ -53,6 +54,12 @@ const homeCoast={x:EXPANSION.landCenter?.x||0,z:EXPANSION.landCenter?.z||0,rx:EX
 const cityCoast={x:SEA.CENTER?.x??52,z:SEA.CENTER?.z??-4.2,rx:(SEA.RADII?.x??20.8)+1.05,rz:(SEA.RADII?.z??16.4)+1.05};
 const shorelines=NATURE?[NATURE.homeShore(EXPANSION.landCenter,EXPANSION.sand),NATURE.cityShore(SEA.CENTER||{x:52,z:-4.2},SEA.RADII||{x:20.8,z:16.4})]:[];
 const nightSources=NIGHT_LIGHTS?.sources(SEA.A,SEA.B)||[];
+// Match the static landmark for the whole session, including quality changes.
+const southLight=WATER&&NATURE&&useEnhancedGraphics()?WATER.light:null;
+if(southLight){
+ const {x,z}=southLight;
+ nightSources.push({kind:0,x,y:5.21,z:z-.57,rx:2.1,rz:2.1,color:[1,.64,.16],alpha:.94});
+}
 let nightRenderer=null;
 const LAUNCH_AUDIO=window.KomorebiLaunchAudio||null;
 const BATTLEFX=window.KomorebiBattleEffects||null;
@@ -565,6 +572,7 @@ function buildBench(b,x,z){
   b.box(x+q,.48,z,.13,.13,.68,'#36716a');
  }
 }
+let detailedBridge=false;
 let softwareGroundCount=0,softwareTerrainCount=0,softwareSandCount=0,softwareSeaCount=0,softwareOceanCount=0;
 let staticChunks=[];
 function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.architectureDetail=!battleSession?.active&&useEnhancedGraphics();if(battleSession?.active){staticChunks=[];softwareOceanCount=softwareSeaCount=softwareSandCount=softwareTerrainCount=softwareGroundCount=0;BATTLE.drawBattleScene(b);return b.toFloat();}
@@ -576,7 +584,7 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  land(...EXPANSION.sand,-.19,-.57,'#f3dfaa','#ddbc83',4);softwareSandCount=b.vertices.length/9;
  land(...EXPANSION.grass,-.045,-.29,'#9ed88d','#81b875',1);
  SEA.drawTerrain(b);
- KART.drawTerrain(b);
+ if(KART.drawBase)KART.drawBase(b);else KART.drawTerrain(b);
  softwareTerrainCount=b.vertices.length/9;
  // Pastel paths.
  b.box(0,-.015,-3.2,15.9,.07,1.65,'#e9d4ab');b.box(0,-.012,0.1,1.55,.06,9.2,'#e9d4ab');
@@ -590,8 +598,10 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  b.ellipseDisc(0,.016,4.7,.77,.76,'#e9d4ab',24);
  // Pond.
  b.ellipseDisc(-7,.025,6,3.05,2.34,'#d7e2b2',32);b.ellipseDisc(-7,.045,6,2.73,2.03,'#78bfcd',32);
+ if(!b.architectureDetail||!WATER){
  b.ellipseDisc(-6.44,.052,5.4,.9,.42,'#addfe2',18);b.ellipseDisc(-7.65,.055,6.55,.6,.21,'#a6d9da',18);
  for(let i=0;i<12;i++){const a=i/12*Math.PI*2;b.sphere(-7+2.9*Math.cos(a),.17,6+2.18*Math.sin(a),.29,.19,.32,i%2?'#e1daa4':'#f5e6b9',4,6)}
+ }
  EXPANSION.ground(b);
  softwareGroundCount=b.vertices.length/9;
  // Houses and fenced gardens.
@@ -600,7 +610,11 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  b.box(-6.25,.34,-8.08,4.3,.11,.10,'#f8eed4');b.box(5.7,.33,-7.99,4.3,.11,.10,'#f8eed4');
  const rnd=randSeed(37489); // Rebuilds after a battle must not relocate flowers.
  drawSupplyStations(b);
- if(b.architectureDetail)ART?.garden(b,climate);
+ if(b.architectureDetail){
+  ART?.garden(b,climate);
+  if(NATURE)WATER?.landscape(b,shorelines[0],NATURE.coastPoint);
+ }
+ if(southLight)WATER.lighthouse(b);
  const reserved=(x,z)=>dist(x,z,-6,-5)<4.4||dist(x,z,6,-5)<4.9||dist(x,z,-7,6)<3.7||dist(x,z,6.6,6)<3.4||dist(x,z,0,-2.5)<2.5;
  for(let i=0;i<125;i++){const x=(rnd()-.5)*24,z=(rnd()-.5)*20;if((x*x/154+z*z/103)>1||reserved(x,z)||Math.abs(x)<1.15||Math.abs(z+3.2)<1)continue;
  if(b.architectureDetail&&ART){ART.flower(b,x,-.03,z,climate.flowers[i%3]);continue}const c=['#faf7e7','#ffd99a','#ecbad0','#bad5fd','#ffe6f3'][Math.floor(rnd()*5)];const r=.09+rnd()*.06;b.cylinder(x,.12,z,.025,.24,4,'#619b69');b.sphere(x,.28,z,r,r*.72,r,c,4,5)}
@@ -613,18 +627,33 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  b.box(6.6,.24,7.65,5.65,.14,.12,'#e4cf9f');for(let i=0;i<5;i++){b.box(3.85+i*1.4,.43,7.65,.11,.51,.12,'#e4cf9f')}
  // Stump near the town square.
  b.cylinder(-2.4,.18,1.7,.62,.36,9,'#b18b61');b.cylinder(-2.4,.37,1.7,.53,.035,9,'#efcd95');
+ b.foregroundBuildings=[];
+ detailedBridge=b.architectureDetail&&!!WATER;
  EXPANSION.objects(b);
- KART.drawStatic(b);
  REDEVELOPMENT.drawStatic(b,state.redevelopmentProgress);
  SEA.drawStatic(b);
  BATTLE.drawStatic(b);
+ // Keep the circuit in its own cached mesh range. A walk on the home
+ // island should not put a motorway between the beach and the horizon.
+ const courseStart=b.vertices.length;
+ KART.drawTrack?.(b);
+ KART.drawStatic(b);
  const start=b.vertices.length;
+ const houses=b.foregroundBuildings.map(({spec:[x,z,w,h,d],draw})=>{
+  const first=b.vertices.length/9;
+  draw();
+  return {first,count:b.vertices.length/9-first,x,y:(h+1.2)/2,z,
+   radius:Math.hypot(w/2+.6,(h+1.2)/2,d/2+.6),building:[w/2+.35,h+.95,d/2+.45]};
+ });
+ const crowns=b.architectureDetail?ART?.trees(b,climate):null;
  const fixtures=visualDetail?NIGHT_LIGHTS?.drawFixtures(b):null;
- const data=b.toFloat();if(!SCENE_OPT){staticChunks=[];return data;}const packed=SCENE_OPT.partition(data.subarray(0,start),softwareGroundCount);
- data.set(packed.data);
- staticChunks=packed.chunks.concat(fixtures||[]);
+ const data=b.toFloat();if(!SCENE_OPT){staticChunks=[];return data;}const packed=SCENE_OPT.partition(data.subarray(0,courseStart),softwareGroundCount);
+ const track=SCENE_OPT.partition(data.subarray(courseStart,start),0);
+ data.set(packed.data);data.set(track.data,courseStart);
+ for(const c of track.chunks){c.first+=courseStart/9;c.course=true;}
+ staticChunks=packed.chunks.concat(track.chunks,houses,crowns||[],fixtures||[]);
  return data;}
-function buildAvatar(b,x,z,yaw,bob=0,npc=false){
+function buildAvatar(b,x,z,yaw,bob=0,npc=false,floorY=0){
  const gait=npc?0:(b.stride||0),time=b.faceTime||0,sec=time*.001;
  const talking=npc&&b.speaking,phase=npc?2.1:0;
  const near=!!b.detailFocus&&Math.hypot(x-b.detailFocus.x,z-b.detailFocus.z)<8;
@@ -643,7 +672,7 @@ function buildAvatar(b,x,z,yaw,bob=0,npc=false){
   const lon=r>=.45?(near?22:16):r>=.27?12:r>=.10?9:7;
   b.smoothSphere(x,y,z,rx,ry,rz,[-1-rgb[0],rgb[1],rgb[2]],lat,lon,0,roll);
  };
- b.setTransform(x,0,z,yaw);
+ b.setTransform(x,floorY,z,yaw);
  const rise=bob+breath;
  for(const s of [-1,1]){
   const swing=.189*gait*s,foot=.095*Math.max(0,s*(b.stepLift||0));
@@ -697,7 +726,7 @@ function buildAvatar(b,x,z,yaw,bob=0,npc=false){
  ell(0,1.159+rise,.315,.066,.066,.04,npc?accent:trim);
  for(const height of [.875,.963])ell(0,height+rise,.3,.025,.025,.017,npc?accent:cream);
  ell(0,1.373+rise,0,.155,.165,.153,skin);
- b.setTransform(x,rise,z,yaw+.15*glance+.034*gait);
+ b.setTransform(x,floorY+rise,z,yaw+.15*glance+.034*gait);
  const nod=animated&&talking?.045*Math.sin(sec*7):0;
  b.tiltHead(-.079+nod+.028*Math.abs(gait),1.37);
  ell(0,1.871,-.093,.555,.532,.474,hair);
@@ -832,7 +861,7 @@ function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBui
  const drawActor=(x,z,height,important,draw)=>{const tier=lodFor(x,z,height,important);if(tier>0){b.actorLod=sceneView&&tier===1&&SCENE_OPT.projectSphere(sceneView,x,height/2,z,height*.5).pixels<155?(sceneView.slow?.54:.68):tier;draw();b.actorLod=1;}};
  const facing=(angle)=>angle+.32*Math.sin(dialogueYaw-angle)*dialogueBlend;
  const bounce=reducedMotion?0:.016+.012*Math.sin(now*.0025)+.062*Math.abs(b.stride);
- if(!railRide.active&&!KART.active())drawActor(state.x,state.z,2.5,true,()=>buildAvatar(b,state.x,state.z,b.speaking?facing(Math.atan2(1.9-state.x,.9-state.z)):playerFacing,bounce,false));
+ if(!railRide.active&&!KART.active())drawActor(state.x,state.z,2.5,true,()=>buildAvatar(b,state.x,state.z,b.speaking?facing(Math.atan2(1.9-state.x,.9-state.z)):playerFacing,bounce,false,detailedBridge?WATER.deckHeight(state.x,state.z):0));
  drawActor(1.9,.9,2.5,b.speaking,()=>buildAvatar(b,1.9,.9,b.speaking?facing(Math.atan2(state.x-1.9,state.z-.9)):Math.sin(b.faceTime*.00031)*.65,.014+.014*Math.sin(b.faceTime*.002),true));
  // Rendering LOD only: resident paths and collision use the unchanged full simulation.
  b.smoothLighting=visualDetail;b.characterDetail=useEnhancedGraphics();
@@ -864,6 +893,8 @@ function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBui
   else SPACE.drawAtmosphere(b,now);
   // Enclose the entire vehicle route and dock worker, including car overhang.
   const visible=(x,y,z,r)=>!sceneView||SCENE_OPT.projectSphere(sceneView,x,y,z,r).visible;
+  if(useEnhancedGraphics()&&!overviewMode&&!KART.active()&&!railRide.active)
+   WATER?.motion(b,reducedMotion?0:now*.001,visible,fishing.stage!=='idle');
   if(visible(46,1,28,21))INDUSTRY.drawDynamic(b,now);
   if(AIRSHOW&&!indoor.room&&!KART.active()&&!battleSession?.active){AIRSHOW.drawFlags?.(b,now,{reducedMotion});AIRSHOW.draw(b,now,{reducedMotion});}
   KART.drawDynamic(b,now);
@@ -894,6 +925,11 @@ function buildCityNightLights(){
  for(let row=0;row<6;row++)for(let i=0;i<4;i++){if((row+i)%3===0)continue;b.box(58.3-1.08+i*.72,1.35+row*1.85,-8.2+1.71,.61,1.31,.025,'#bce8ff');}
  for(const [x,z] of [[46.4,-.3],[50,-.5],[56.2,1.6],[60.3,-3.7]])b.sphere(x,2.49,z,.19,.20,.19,'#ffe6a5',5,6);
  const A=SEA.A,B=SEA.B;if(A&&B)for(let i=1;i<16;i++){const t=i/16,x=A.x+(B.x-A.x)*t,z=A.z+(B.z-A.z)*t;b.sphere(x,2.05,z,.10,.10,.10,'#ffd58b',4,5);}
+ if(southLight){
+  const {x,z}=southLight;
+  b.cylinder(x,5.21,z,.631,.91,10,'#fff2a6');
+  for(const y of [2.08,3.08,4.04])b.box(x,y,z-1.21+.104*(y-.6),.196,.227,.016,'#ffce65');
+ }
  if(visualDetail)lampBulbs=NIGHT_LIGHTS?.drawEmissive(b)||[];
  return b.toFloat();
 }
@@ -914,7 +950,21 @@ function drawCityNightLights(now,shade,hidden){
 function buildRocketDynamic(now){const b=new MeshBuilder();SPACE.drawRocket(b,now);return b.toFloat()}
 let ctx2d=null, softwareWorld=null, lastSoftwareDraw=0,viewFov=48;
 let gl=null,prog=null,positionLoc=-1,normalLoc=-1,colorLoc=-1,uView=null,uProj=null,uFog=null,uLight=null,uFestivalTint=null,uFestivalGlow=null,uOpacity=null,uBattleLook=null,uDetail=null,uSurface=null,uSceneTime=null,uEye=null,uSkyTint=null,uActors=null,uCoastHome=null,uCoastCity=null,festivalRenderer=null,worldFestivalRenderer=null,skyRenderer=null,worldBuffer=null,dynamicBuffer=null,rocketBuffer=null,worldVerts=0,camFocus={x:state.x,z:state.z},overviewMode=false,seaLineOverview=(typeof location!=='undefined'&&new URLSearchParams(location.search).get('view')==='sealine'),cameraZoom=1,cameraPitch=0,cameraYaw=seaLineOverview?0:.48,festivalShow=false,festivalStartedAt=0,lastRareBurstKey=null,fireworksAudio=null,airshowLookAmount=0,airshowTarget={x:0,y:38,z:-15},airshowAutoDay=null,rocketCameraActive=false,rocketCameraMode='pad',rocketViewOrigin=null,rocketPriorView=null,industrialOverview=false;
-const vShader=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;uniform mat4 uProjection;uniform mat4 uView;uniform mediump float uBattleLook;varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;void main(){vec4 p=uView*vec4(aPos,1.0);gl_Position=uProjection*p;vec3 n=normalize(aNormal);vec3 sunDir=normalize(vec3(0.5,0.92,0.45));float sun=max(0.0,dot(n,sunDir));float skyFill=0.5+0.5*n.y;float ambient=mix(0.64,0.81,skyFill);float diffuse=0.31*sun;float bounce=0.045*max(0.0,-n.y);if(aColor.r<0.0){vec3 base=vec3(-aColor.r-1.0,aColor.gb);float band=mix(0.83,1.045,smoothstep(0.0,0.72,sun));vec3 eyeDir=normalize(-p.xyz);vec3 viewNormal=normalize(mat3(uView)*n);float rim=1.0-smoothstep(0.08,0.28,abs(dot(viewNormal,eyeDir)));vColor=mix(base*band,base*0.52,rim*0.48);}else{vColor=aColor*(ambient+diffuse+bounce);}if(uBattleLook>0.5){vec3 key=normalize(vec3(-0.55,0.85,0.38));vec3 fill=normalize(vec3(0.65,0.4,-0.7));float direct=max(dot(n,key),0.0);float back=max(dot(n,fill),0.0);vec3 vn=normalize(mat3(uView)*n);float rim=pow(1.0-clamp(abs(dot(vn,normalize(-p.xyz))),0.0,1.0),3.0);vColor=aColor*(vec3(0.52,0.60,0.65)+vec3(0.52,0.43,0.30)*direct+vec3(0.07,0.13,0.12)*back)+vec3(0.055,0.075,0.045)*rim;}vWorld=aPos;vNormal=n;vDepth=-p.z;}`;
+const vShader=`uniform mediump vec4 uCoastHome,uCoastCity;
+uniform mediump float uSurface;
+// Interpolate distance across the actual shoreline strips. The ocean floor
+// beneath them stays deep, even where the sand deviates from an ellipse.
+float shoreOffset(vec3 p){
+ if(p.y<-.56)return 3.5;
+ bool home=length((p.xz-uCoastHome.xy)/uCoastHome.zw)<length((p.xz-uCoastCity.xy)/uCoastCity.zw);
+ vec4 rim=home?uCoastHome:uCoastCity;
+ vec2 d=(p.xz-rim.xy)/rim.zw;
+ float a=atan(d.y,d.x);
+ float wobble=home?sin(a*7.0+4.0)*.017+cos(a*11.0+4.0)*.012:sin(a*8.0)*.008;
+ return (length(d)-1.0-wobble)*dot(rim.zw,d*d)/max(.01,dot(d,d));
+}
+attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;uniform mat4 uProjection;uniform mat4 uView;uniform mediump float uBattleLook;varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;void main(){vec4 p=uView*vec4(aPos,1.0);gl_Position=uProjection*p;vec3 n=normalize(aNormal);vec3 sunDir=normalize(vec3(0.5,0.92,0.45));float sun=max(0.0,dot(n,sunDir));float skyFill=0.5+0.5*n.y;float ambient=mix(0.64,0.81,skyFill);float diffuse=0.31*sun;float bounce=0.045*max(0.0,-n.y);if(aColor.r<0.0){vec3 base=vec3(-aColor.r-1.0,aColor.gb);float band=mix(0.83,1.045,smoothstep(0.0,0.72,sun));vec3 eyeDir=normalize(-p.xyz);vec3 viewNormal=normalize(mat3(uView)*n);float rim=1.0-smoothstep(0.08,0.28,abs(dot(viewNormal,eyeDir)));vColor=mix(base*band,base*0.52,rim*0.48);}else{vColor=aColor*(ambient+diffuse+bounce);}if(uBattleLook>0.5){vec3 key=normalize(vec3(-0.55,0.85,0.38));vec3 fill=normalize(vec3(0.65,0.4,-0.7));float direct=max(dot(n,key),0.0);float back=max(dot(n,fill),0.0);vec3 vn=normalize(mat3(uView)*n);float rim=pow(1.0-clamp(abs(dot(vn,normalize(-p.xyz))),0.0,1.0),3.0);vColor=aColor*(vec3(0.52,0.60,0.65)+vec3(0.52,0.43,0.30)*direct+vec3(0.07,0.13,0.12)*back)+vec3(0.055,0.075,0.045)*rim;}if(uSurface==1.0)vColor.r=shoreOffset(aPos);
+vWorld=aPos;vNormal=n;vDepth=-p.z;}`;
 const fShader=`precision mediump float;
 uniform vec4 uSunAmber;
 uniform vec4 uGrassHaze;
@@ -922,33 +972,44 @@ uniform sampler2D uGarden;
 varying vec3 vColor;varying float vDepth;varying mediump vec3 vWorld;varying mediump vec3 vNormal;
 uniform mediump float uBattleLook;uniform vec3 uFog;uniform float uBrightness;
 uniform vec3 uFestivalTint;uniform float uFestivalGlow;uniform float uOpacity;
-uniform float uDetail;uniform float uSurface;uniform float uSceneTime;uniform vec3 uEye;uniform vec3 uSkyTint;uniform vec4 uActors;uniform vec4 uCoastHome;uniform vec4 uCoastCity;
+uniform float uDetail;uniform float uSurface;uniform float uSceneTime;uniform vec3 uEye;uniform vec3 uSkyTint;uniform vec4 uActors;
 float grain(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*4375.0);}
 float fieldNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1.0,0.0)),f.x),mix(grain(i+vec2(0.0,1.0)),grain(i+vec2(1.0,1.0)),f.x),f.y);}
 float shadeBox(vec2 p,vec2 center,vec2 halfSize){return 1.0-smoothstep(0.03,0.95,length(max(abs(p-center)-halfSize,0.0)));}
 float shadeActor(vec2 p,vec2 center){vec2 d=(p-center+vec2(0.13,0.13))/vec2(0.62,0.42);return 1.0-smoothstep(0.10,1.0,length(d));}
-float coastDistance(vec2 p,vec4 coast){return (length((p-coast.xy)/max(coast.zw,vec2(.1)))-1.0)*min(coast.z,coast.w);}
 vec3 waterColor(vec2 p){
- float t=uSceneTime,fade=1.0-smoothstep(22.0,90.0,vDepth);
- float a=sin(dot(p,vec2(1.7,2.4))+t*1.4),b=sin(dot(p,vec2(-2.8,1.1))-t*1.1),c=sin(dot(p,vec2(4.1,3.3))+t*0.8);
- vec3 waveN=normalize(vec3((a*0.11+b*0.05)*fade,1.0,(b*0.10+c*0.035)*fade));
+ float t=uSceneTime,fade=1.0-smoothstep(16.0,62.0,vDepth);
+ float bend=sin(dot(p,vec2(.56,.72))+t*.7);
+ float a=sin(dot(p,vec2(1.7,2.4))+t*1.4+bend*1.7),b=sin(dot(p,vec2(-2.8,1.1))-t*1.1+a*.92);
+ vec2 drift=vec2(a,b)*.011+vec2(sin(t*.3),cos(t*.4))*.019;
+ float caustic=texture2D(uGarden,p*vec2(.18,.23)+drift).a;
+ float light=smoothstep(.24,.92,caustic)*fade;
+ vec3 waveN=normalize(vec3((a*.095+b*.07)*fade,1.0,(b*.09+caustic*.06)*fade));
  vec3 eyeDir=normalize(uEye-vWorld);
  float fresnel=pow(1.0-clamp(dot(waveN,eyeDir),0.0,1.0),3.0);
- float glint=pow(max(0.0,dot(reflect(-normalize(vec3(0.5,0.92,0.45)),waveN),eyeDir)),32.0);
- vec3 teal=mix(vec3(.028,.38,.64),vec3(.12,.82,.79),.34+.16*a*fade+.12*b*fade);
- float crest=smoothstep(1.60,1.93,a+b)*smoothstep(.05,.72,c);
- teal+=vec3(.7,.8,.69)*crest*fade;
- teal=mix(teal,vec3(.98,.56,.39),uSunAmber.w*(.28+.27*crest));
- if(uSurface>0.5&&uSurface<1.5){
-  float beach=min(abs(coastDistance(p,uCoastHome)),abs(coastDistance(p,uCoastCity)));
-  float shallow=1.0-smoothstep(.0,4.0,beach);
-  teal=mix(teal,vec3(.30,.92,.79),shallow*.94);
-  float waveLine=.28+.13*sin(p.x*1.9+p.y*.9-t*2.0);
-  float foam=(1.0-smoothstep(.08,.34,abs(beach-waveLine)))*(.62+.38*sin(p.x*3.3-p.y*2.6+t*1.2));
-  float outer=(1.0-smoothstep(.10,.28,abs(beach-1.15-.19*sin(p.x*.7+p.y*.8-t*1.4))))*.24;
-  teal=mix(teal,vec3(.88,.97,.89),clamp(foam*.71+outer,0.0,.85));
+ float glint=pow(max(0.0,dot(reflect(-normalize(vec3(.5,.92,.45)),waveN),eyeDir)),32.0);
+ float spark=smoothstep(1.56,1.97,a+b)*smoothstep(.48,.85,caustic)*(uSurface==1.0?1.0:.22);
+ vec3 teal;
+ if(uSurface==1.0){
+  float beach=vColor.r;
+  float shallow=1.0-smoothstep(.0,3.5,beach);
+  teal=mix(vec3(.026,.42,.67),vec3(.22,.9,.75),.16+.8*shallow+.024*(a+b)*fade);
+  float edge=.57+.18*a+.09*b;
+  float foam=(1.0-smoothstep(.045,.26,abs(beach-edge)))*(.81+.19*b);
+  float outer=(1.0-smoothstep(.05,.20,abs(beach-1.34-.19*b)))*(.21+.21*a);
+  teal=mix(teal,vec3(.93,1.,.91),foam+outer);
+ }else{
+  float rim=p.x<0.0?length((p-vec2(-7.,6.))/vec2(2.73,2.03)):length((p-vec2(12.6,4.1))/vec2(1.78,1.38));
+  float depth=smoothstep(.32,1.09,rim+.044*a+.04*b);
+  teal=mix(vec3(.026,.39,.51),vec3(.26,.82,.73),depth);
+  teal+=vec3(.01,.058,.066)*(a+b);
  }
- return mix(teal,uSkyTint,0.13+0.47*fresnel)+vec3(0.95,0.88,0.65)*glint*0.34*(1.0-uBrightness)+vec3(0.03,0.07,0.07)*smoothstep(0.78,1.0,c)*fade;
+ teal+=vec3(.14,.18,.15)*light+vec3(.9,.91,.8)*spark*fade;
+ // Broad broken reflections are visible at grazing angles, even in a small viewport.
+ float sheen=smoothstep(.73,1.,sin(p.y*11.0+t*1.6+bend*3.0+a))*smoothstep(.58,1.,b);
+ teal+=vec3(.52,.62,.59)*sheen*fade*(uSurface==1.0?1.0:.18);
+ teal=mix(teal,vec3(1.,.61,.33),uSunAmber.w*(.19+.36*light+.25*sheen));
+ return mix(teal,uSkyTint,.11+.52*fresnel)+vec3(.95,.88,.65)*glint*.4*(1.-uBrightness);
 }
 void main(){
  float fogAmount=smoothstep(42.0,145.0,vDepth)*0.22;
@@ -958,8 +1019,9 @@ void main(){
   float detailFade=1.0-smoothstep(13.0,49.0,vDepth);
   if(uSurface>0.5&&uSurface<1.5){if(n.y>0.5)base=waterColor(p);}
   else if(uSurface>1.5&&n.y>0.65){
-   bool pond=length((p-vec2(-7.0,6.0))/vec2(2.73,2.03))<1.0&&vWorld.y>0.029&&vWorld.y<0.065&&base.b>base.r;
-   if(pond){base=mix(base,waterColor(p),0.86);}
+   bool pond=vWorld.y>.043&&vWorld.y<.061&&base.b>base.r&&
+    ((p.x>10.6&&p.x<14.6&&p.y>2.6&&p.y<10.)||(p.x< -4.2&&p.x> -9.8&&p.y>3.9&&p.y<8.1));
+   if(pond){base=waterColor(p);}
    else{
     vec2 uv=p*.025+.5;
     vec3 map=texture2D(uGarden,uv).rgb;
@@ -1324,7 +1386,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  const distance=(walkingView?(aspect<.70?14.2:12.4):baseDistance)*cameraZoom;
  const scenicAngle=viewHeading();
   const baseHeight=walkingView?(aspect<.70?7.9:7.5)*Math.sqrt(cameraZoom):industrialOverview?(aspect<.70?84:62):fishingActive?9.2:(seaLineOverview?66:overviewMode?(state.currentIsland==='commerce'?36:32):14.6);
-  const pitch=clamp(cameraPitch,-1.25,1.40);
+  const pitch=clamp(cameraPitch,fishingActive?.03:-1.25,fishingActive?1.12:1.40);
   const spectator=launchView?(rocketCameraMode==='remote'?distantRocketSpectatorPose(spacePhase.lift,aspect):rocketSpectatorPose(spacePhase.lift,aspect)):null;
   // The low-frequency engine rumble gives a subtle ground camera jolt;
   // reduced-motion users keep a perfectly stable horizon.
@@ -1335,7 +1397,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   }
   const kartCamera=KART.camera();const battleCamera=battleSession?.active?BATTLE.camera(battleSession,now):null;
   const eye=battleCamera?battleCamera.eye:kartCamera?kartCamera.eye:roomActive?(aspect<.70?[0,12.3,20.7]:[0,8.2,13.6]):spectator?spectator.eye:travelPoint?[camFocus.x-8.5,12.5,camFocus.z+18.5]:[camFocus.x+Math.sin(scenicAngle)*distance*Math.cos(pitch),walkingView?Math.max(1.55,baseHeight+distance*Math.sin(pitch)):baseHeight+distance*Math.sin(pitch),camFocus.z+Math.cos(scenicAngle)*distance*Math.cos(pitch)];
- const center=battleCamera?battleCamera.center:kartCamera?kartCamera.center:roomActive?[0,.95,-.35]:spectator?spectator.center:[camFocus.x,walkingView?.92+clamp(-cameraPitch-.4,0,1)*16:clamp(-cameraPitch,0,1.25)*28,camFocus.z];
+ const center=battleCamera?battleCamera.center:kartCamera?kartCamera.center:roomActive?[0,.95,-.35]:spectator?spectator.center:[camFocus.x,walkingView?.92+clamp(-cameraPitch-.4,0,1)*16:clamp(-pitch,0,1.25)*28,camFocus.z];
  if(dialogueBlend>0){
   const mx=(state.x+1.9)*.5,mz=(state.z+.9)*.5;
   const separation=Math.hypot(state.x-1.9,state.z-.9);
@@ -1371,6 +1433,14 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   if(dialogueBlend>.1)subjects.push([1.9,.9]);
   sceneView.blocksFace=(x,z,h,r,y)=>subjects.some(([px,pz])=>SCENE_OPT.blocksFace(eye,px,pz,x,z,h,r,y));
   sceneView.hiddenLamps=NIGHT_LIGHTS?.homeLamps.map(([x,z])=>sceneView.blocksFace(x,z,2.54,.19));
+ }
+ if(sceneView&&(walkingView||fishingActive)){
+  sceneView.hideCourse=state.currentIsland!=='commerce'&&state.x<29&&state.z<36;
+  const blocks=(x,z,h,r)=>SCENE_OPT.blocksFace(eye,state.x,state.z,x,z,h,r,1.19)||
+   (fishingActive&&SCENE_OPT.blocksFace(eye,-7,6,x,z,h,r+.62,.14));
+  sceneView.blocksBuilding=c=>SCENE_OPT.blocksBuilding(eye,state.x,state.z,c);
+  sceneView.blocksTree=c=>blocks(c.x,c.z,c.y*2,c.tree);
+  if(fishingActive)sceneView.blocksFace=blocks;
  }
  const sceneMinutes=battleSession?.active?13*60+45:festivalShow&&!roomActive?22*60+30:airshowDemo?12*60:(previewLighting??state.timeMinutes);const lighting=DAYLIGHT.paletteAt(sceneMinutes);
  const weather=ART&&!roomActive&&!battleSession?.active&&useEnhancedGraphics()?ART.atmosphere(sceneMinutes,climate,lighting):null;

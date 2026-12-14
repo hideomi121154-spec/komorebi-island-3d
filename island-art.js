@@ -15,7 +15,7 @@ const groves=[
  [-15.9,-5,1.12],[-16.65,3.1,1.27],[1.6,-11.9,1.12],[-4.6,14.1,.82],
  [7.9,11.5,1.12],[8.8,13.3,.92],[14.8,4.7,1.2]
 ];
-const beds=[[-7.48,-1.93],[-4.44,-1.86],[4.25,-1.47],[7.56,-1.47],[-5.9,3.51],[5.25,4.18],[8.1,4.18]];
+const beds=[[-7.48,-1.93],[-4.44,-1.86],[4.25,-1.47],[7.56,-1.47],[-4.74,3.37],[5.25,4.18],[8.1,4.18]];
 const seasons=['winter','winter','spring','spring','spring','summer','summer','summer','autumn','autumn','autumn','winter'];
 // Local island weather, reproducible across reloads. No location or weather service.
 function climate(dateKey,query=''){
@@ -63,7 +63,7 @@ function flower(b,x,y,z,c){
 }
 function garden(b,p){
  const smooth=b.smoothLighting;b.smoothLighting=true;
- for(const [x,z,s] of groves)orchard(b,x,z,s,p);
+
  for(const [x,z] of beds){
   b.box(x,.095,z,1.58,.23,.62,'#a85c39');
   b.box(x,.204,z,1.66,.084,.68,'#e79b61');
@@ -73,11 +73,6 @@ function garden(b,p){
    b.sphere(xx,.32,z,.22,.16,.26,'#409354',4,6);
    flower(b,xx,.32,z+(j%2?.14:-.14),p.flowers[j%3]);
   }
- }
- // Water lilies by the bank, clear of the float.
- for(const [x,z] of [[-7.7,4.67],[-8.17,4.9],[-5.57,6.78],[-5.99,7.16]]){
-  b.ellipseDisc(x,.068,z,.29,.23,'#459873',12);
-  flower(b,x,-.14,z,'#ffacbe');
  }
  b.smoothLighting=smooth;
 }
@@ -108,13 +103,34 @@ function facade(b,x,z,w,d,shop){
   b.box(x,1.61,front+.64,1.56,.09,.09,trim);
  }
 }
+// Keep the crowns in consecutive ranges so the camera can clear the sight line
+// without rebuilding geometry or submitting one draw call per tree.
+function trees(b,p){
+ const smooth=b.smoothLighting;b.smoothLighting=true;
+ const ranges=groves.map(([x,z,s])=>{
+  const first=b.vertices.length/9;
+  orchard(b,x,z,s,p);
+  return {first,count:b.vertices.length/9-first,x,y:1.82*s,z,radius:2.46*s,tree:1.28*s};
+ });
+ b.smoothLighting=smooth;
+ return ranges;
+}
 // R: flecks and mottling, G: contact shade, B: canopy silhouette.
 // One static 512² texture covers 40 m of the village. No per-frame shadow pass.
 function groundMap(lamps){
  const n=512,data=new Uint8Array(n*n*4);
  let seed=37489;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>8)/16777216;
- for(let i=0;i<data.length;i+=4){data[i]=112+random()*32;data[i+3]=255}
+ // Alpha is reserved for a seamless ripple pattern. Precompute the waves
+ // once using a circular table. This shares the ground sampler and its mip chain.
+ const sine=Float32Array.from({length:n},(_,i)=>Math.sin(i*2*Math.PI/n));
+ const wave=i=>sine[i&(n-1)];
+ for(let z=0,i=0;z<n;z++)for(let x=0;x<n;x++,i+=4){
+  data[i]=112+random()*32;
+  const u=x+wave(3*z+x)*13+wave(7*z-3*x)*3,v=z+wave(2*x-z)*14+wave(5*x+3*z)*4;
+  const f=wave(u*4+v*2)+wave(v*6-u*2)+wave(u*5-v*4)+wave(6*u+7*v)*.68;
+  data[i+3]=Math.min(255,Math.round(208*Math.max(0,1-Math.abs(f)*1.8)**2+46*(.5+.5*wave(u*4-v))));
+ }
  function oval(x,z,w,h,channel,value,soft){
   const cx=(x/40+.5)*n,cz=(z/40+.5)*n,rx=w*n/40,rz=h*n/40;
   for(let j=Math.max(0,Math.floor(cz-rz));j<=Math.min(n-1,cz+rz);j++)
@@ -140,5 +156,5 @@ function groundMap(lamps){
   oval(x,z,w,h,1,193,.84);
  return {n,data};
 }
-window.IslandArt={palettes,groves,beds,climate,atmosphere,groundMap,garden,facade,flower};
+window.IslandArt={palettes,groves,beds,climate,atmosphere,groundMap,garden,trees,facade,flower};
 })();

@@ -52,6 +52,7 @@ function ground(b){
  }
  b.ellipseDisc(12.6,.041,4.1,2.06,1.64,'#dfdfb2',28);
  b.ellipseDisc(12.6,.053,4.1,1.78,1.38,'#79bfcd',28);
+ if(b.architectureDetail&&window.IslandWater)return;
  b.ellipseDisc(12.14,.058,3.8,.61,.30,'#b8e2e4',18);
  for(let i=0;i<9;i++){
   const a=i*Math.PI*2/9;
@@ -101,6 +102,9 @@ function objects(b){
  for(const [px,py,pz,scale] of [[11.85,.67,10.4,1.24],[13.25,.85,10.4,1.38],[12.55,1.07,11.1,1.5],[11.5,.42,9.6,.81],[14.2,.48,9.8,1]]){
    b.sphere(px,py,pz,scale,scale*.65,scale*.8,'#acb9a5',5,7);
  }
+ if(b.architectureDetail&&window.IslandWater){
+  window.IslandWater.cascade(b);window.IslandWater.bridge(b);
+ }else{
  b.box(12.55,.91,10.05,.85,1.55,.22,'#b9e4e3');
  b.box(12.55,.45,9.76,1.34,.13,.71,'#95d9df');
  for(const xx of[12.15,12.55,12.95])b.sphere(xx,.23,9.38,.23,.09,.3,'#e7f7eb',4,6);
@@ -110,6 +114,7 @@ function objects(b){
   b.box(xx,.54,6.31,.13,.90,.13,'#947659');
   b.box(xx,.54,7.70,.13,.90,.13,'#947659');
   b.box(xx,.78,7.01,.12,.15,1.63,'#c6a179');
+ }
  }
  // Fishing pier from land toward the sea on the east.
  for(let i=0;i<6;i++)b.box(18+i*.57,.17,-.8, .51,.19,2.1,'#a7835f');

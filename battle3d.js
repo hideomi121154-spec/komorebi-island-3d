@@ -107,7 +107,8 @@ function drawStatic(b){
    b.box(x+dir*.64,height,face,.46,.044,.029,'#fff4cd');
  }
  for(const off of[-1.02,1.02])b.cylinder(x+off,.73,z-3.14,.09,1.28,6,'#ab8b66');
- for(const [xx,zz] of [[x-5.15,z+2.6],[x+5.25,z+2.5],[x-5.2,z-2.7]])elementTree(b,xx,zz,1,'broad');
+ // The third trunk overlapped the fishing pond. Keep its old footprint under water.
+ for(const [xx,zz] of [[x-5.15,z+2.6],[x+5.25,z+2.5]])elementTree(b,xx,zz,1,'broad');
  // Small painted lines mark the centre and approach path.
  b.box(x,.092,z,1.2,.017,.085,'#fff5e3');
  b.box(x,.092,z,.085,.017,1.12,'#fff5e3');
