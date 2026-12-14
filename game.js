@@ -1130,7 +1130,26 @@ function drawSoftware(now,eye,aspect,lighting,centerOverride,sceneMinutes=state.
    let rgb=[Math.round(clamp((data[i+6]<0?-data[i+6]-1:data[i+6])*(emissive?1:lit)*255*(1-ambient[0]*dark),0,255)),Math.round(clamp(data[i+7]*(emissive?1:lit)*255*(1-ambient[1]*dark),0,255)),Math.round(clamp(data[i+8]*(emissive?1:lit)*255*(1-ambient[2]*dark),0,255))];
   triangles.push({depth:depth/(tri.length/2),tri,c:'rgb('+rgb.join(',')+')',opacity});
  }}
- const paint=()=>{triangles.sort((a,b)=>b.depth-a.depth);for(let v of triangles){const t=v.tri;ctx.beginPath();ctx.moveTo(t[0],t[1]);for(let j=2;j<t.length;j+=2)ctx.lineTo(t[j],t[j+1]);ctx.closePath();ctx.fillStyle=v.c;ctx.globalAlpha=v.opacity;ctx.fill();}ctx.globalAlpha=1;triangles.length=0};
+ const paint=()=>{
+  triangles.sort((a,b)=>b.depth-a.depth);
+  for(const v of triangles){
+   const t=v.tri;
+   // Canvas antialiases adjacent paths independently. Overlap opaque
+   // triangles by at most 0.65 canvas pixels to close hairline cracks.
+   // Leave clipped polygons and translucent smoke unchanged.
+   if(t.length===6&&v.opacity===1){
+    const cx=(t[0]+t[2]+t[4])/3,cy=(t[1]+t[3]+t[5])/3;
+    for(let i=0;i<6;i+=2){
+     const x=t[i]-cx,y=t[i+1]-cy,scale=.65/Math.sqrt(x*x+y*y+.36);
+     t[i]+=x*scale;t[i+1]+=y*scale;
+    }
+   }
+   ctx.beginPath();ctx.moveTo(t[0],t[1]);
+   for(let j=2;j<t.length;j+=2)ctx.lineTo(t[j],t[j+1]);
+   ctx.closePath();ctx.fillStyle=v.c;ctx.globalAlpha=v.opacity;ctx.fill();
+  }
+  ctx.globalAlpha=1;triangles.length=0;
+ };
  // Same 3D projection for indoor scenes when WebGL is unavailable.
  if(indoor.room){process(indoor.mesh,0,indoor.floor*9);paint();process(indoor.mesh,indoor.floor*9);process(buildDynamic(now));paint();return}
  // Terrain is always behind objects: avoids the painter's-algorithm wedge artifact.
