@@ -31,6 +31,12 @@ try{
    }));
    const proto=WebGLRenderingContext.prototype,upload=proto.bufferData;
    window.frameBytes=0;
+   window.frameVertices=0;
+   const draw=proto.drawArrays;
+   proto.drawArrays=function(mode,first,count){
+    window.frameVertices+=count;
+    return draw.apply(this,arguments);
+   };
    proto.bufferData=function(target,data,usage){
     if(usage===this.DYNAMIC_DRAW)window.frameBytes+=data.byteLength??data;
     return upload.apply(this,arguments);
@@ -40,10 +46,25 @@ try{
   const {vertices,frames}=await page.evaluate(async()=>{
    const gl=document.getElementById('gameCanvas').getContext('webgl');
    document.getElementById('cameraReset').click();
+   // Optional south coast comparison at the same heading on both builds.
+   if(new URLSearchParams(location.search).get('bench')==='shore'){
+    const api=window.__komorebiTest;
+    api.moveTo(-18.8,22.3);
+    const pose=api.getTouchCamera();
+    const drag=(type,x,y)=>{
+     const event=new Event(type,{cancelable:true});
+     Object.defineProperty(event,'touches',{value:x==null?[]:[{clientX:x,clientY:y,identifier:0}]});
+     gl.canvas.dispatchEvent(event);
+    };
+    drag('touchstart',200,390);
+    drag('touchmove',200+(3.23-pose.yaw)/.010,390+(-.19-pose.pitch)/.0085);
+    drag('touchend');
+    for(let i=0;i<5;i++)window.nextFrame(500+i*250);
+   }
    const frames=[];
    for(let i=0;i<30;i++){
     await new Promise(requestAnimationFrame);
-    window.frameBytes=0;
+    window.frameBytes=0;window.frameVertices=0;
     const start=performance.now();
     window.nextFrame(2000+i*33.333);
     const submitted=performance.now();
@@ -51,12 +72,13 @@ try{
     gl.readPixels(195,422,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
     const end=performance.now();
     if(gl.getError()!==gl.NO_ERROR||gl.isContextLost())throw Error('WebGL error');
-    if(i>=6)frames.push({bytes:window.frameBytes,submitMs:submitted-start,syncMs:end-start});
+    if(i>=6)frames.push({drawn:window.frameVertices,bytes:window.frameBytes,submitMs:submitted-start,syncMs:end-start});
    }
    return {vertices:window.__komorebiTest.vertices,frames};
   });
   if(errors.length)throw Error(errors.join('\n'));
   console.log(JSON.stringify({browser:browser.version(),url:url.href,vertices,
+   drawnVertices:stats(frames.map(f=>f.drawn)),
    dynamicVertexEquivalents:stats(frames.map(f=>f.bytes/36)),
    submitMs:stats(frames.map(f=>f.submitMs)),syncMs:stats(frames.map(f=>f.syncMs)),frames}));
   await page.close();
