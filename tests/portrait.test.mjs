@@ -78,3 +78,14 @@ test('reusing sphere slots preserves the prior mesh and matches the neck pivot o
  const south=b.point([x*Math.cos(.31),1.8+y,.2-x*Math.sin(.31)]);
  for(let k=0;k<3;k++)assert.ok(Math.abs(data[first.length+k]-south[k])<1e-6);
 });
+
+test('turning around in front of a doorway hides the obstructing house and all three halo quads',()=>{
+ const houses=new Function(game.slice(game.indexOf('const villageHouses='),game.indexOf('function buildHouse('))+'return villageHouses')();
+ const sources=lamps.sources();
+ for(const [i,house] of houses.entries()){
+  const {x}=house;
+  assert.equal(scene.blocksBuilding([x,5.5,-12.4],x,-2.4,house),true);
+  assert.equal(scene.blocksBuilding([x,5.5,7.6],x,-2.4,house),false);
+  assert.equal(sources.filter(s=>s.group===lamps.homeLamps.length+i).length,3);
+ }
+});

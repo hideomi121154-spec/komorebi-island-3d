@@ -459,6 +459,10 @@
 #app .space-launch-hud{top:calc(env(safe-area-inset-top) + 66px);min-width:0;max-width:70vw;background:#17384d80;color:#fff2d1;border:0;box-shadow:none;font-size:12px;padding:6px 10px}
 #app.cinematic-view .bottom-ui{display:none!important}
 #app.cinematic-view .top-hud{opacity:.68}
+#app.cinematic-view .toast{
+ top:auto;bottom:calc(10px + env(safe-area-inset-bottom));width:max-content;
+ font-size:13px;padding:7px 14px;color:#fff8e6;background:#123d47dc;border-color:#ffffff44
+}
 @media(max-height:450px){#app .bottom-ui .dpad{width:117px;height:117px;min-width:117px;min-height:117px}#app .bottom-ui:not(.fishing-mode) .act-main{width:62px;height:62px;min-height:62px}}
 
 /* Coastal enamel. Keep the thumb controls out of the center of the village. */

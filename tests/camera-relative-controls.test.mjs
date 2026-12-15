@@ -102,3 +102,63 @@ test('source uses one camera heading for projection and movement without modifyi
  assert.match(source,/leaveOverviewForMovement\(\)/);
  assert.match(source,/komorebi_island_3d_v01/);
 });
+
+test('fireworks and overhead viewing return to the original orbit and keep the player in place',()=>{
+ const {api,node,press}=boot(),canvas=node('gameCanvas');
+ press('cameraReset');
+ canvas._handlers.get('pointerdown')({pointerId:4,clientX:90,clientY:210});
+ canvas._handlers.get('pointermove')({pointerId:4,clientX:160,clientY:180});
+ canvas._handlers.get('pointerup')({pointerId:4});
+ const before=api.getTouchCamera(),save=api.getState();
+ assert.ok(before.yaw!==0&&before.pitch!==0);
+ for(const overhead of [false,true]){
+  press('festivalViewBtn');
+  assert.equal(api.getFestival().active,true);
+  near(api.getCameraHeading(),Math.atan2(save.x-11,save.z+8));
+  if(overhead){
+   press('fireworksOverheadBtn');
+   assert.ok(api.getFestival().pitch>1);
+  }
+  press('festivalViewBtn');
+  assert.equal(api.getFestival().active,false);
+  assert.deepEqual(api.getTouchCamera(),before);
+  assert.deepEqual(api.getState(),save);
+ }
+ press('festivalViewBtn');press('cameraReset');
+ assert.equal(api.getFestival().active,false);
+ near(api.getCameraHeading(),0);
+});
+
+const game=src('game.js');
+const {walkLens,showLens}=new Function('const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));'+
+ game.slice(game.indexOf('function walkLens('),game.indexOf('function showOrigin('))+
+ 'return {walkLens,showLens};')();
+// Project a vertical point along the camera heading, normalized from top to bottom.
+function screenY({eyeY,reach,aimY,fov},height,range=0){
+ const offset=Math.atan2(height-eyeY,reach+range)-Math.atan2(aimY-eyeY,reach);
+ return .5-.5*Math.tan(offset)/Math.tan(fov*Math.PI/360);
+}
+test('walk framing keeps the hat and feet visible above the controls on the first sky tilt',()=>{
+ for(const aspect of [390/844,3/4,1,844/390]){
+  const normal=walkLens(aspect,1,0);
+  const height=screenY(normal,0)-screenY(normal,2.6);
+  assert.ok(height>.24&&height<.32);
+  assert.ok(screenY(normal,0)>.6&&screenY(normal,0)<.69);
+  for(const pitch of [-.63,-.67]){
+   const sky=walkLens(aspect,1,pitch);
+   assert.ok(screenY(sky,0)<.805&&screenY(sky,2.6)>.1);
+  }
+  const near=walkLens(aspect,.34,0),far=walkLens(aspect,3.1,0);
+  assert.ok(screenY(near,0)<1&&screenY(near,2.6)>0);
+  assert.ok(far.reach>35&&near.reach<normal.reach);
+ }
+});
+test('show view frames both the main burst and the player from near and distant locations',()=>{
+ for(const range of [0,2,7,11,18,25,48,95]){
+  const lens=showLens(range,1,0);
+  const burst=screenY(lens,26,range);
+  assert.ok(burst>.05&&burst<.5);
+  assert.ok(screenY(lens,0)<.94);
+  assert.ok(screenY(lens,2.6)>burst);
+ }
+});

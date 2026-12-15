@@ -547,6 +547,10 @@ function findNearby(){if(!indoor.room){const station=SEA.nearestStation(state.x,
  // Previous tiny marker radius left players beside the tower with '調べる'.
  if(window.KomorebiSpaceport&&dist(state.x,state.z,SPACE.pad.x,SPACE.pad.z)<10.5)return SPACE.marker;
  }let selected=null,best=1.2;for(const o of indoor.room?roomTargets[indoor.room]:things){if(!hasResource(o))continue;const d=dist(state.x,state.z,o.x,o.z)/o.r;if(d<best){best=d;selected=o}}return selected}
+// Share bounds between static geometry and both nighttime light passes.
+const villageHouses=[[-6,-5,3.7,3,3.4],[6,-5,4.4,3,3.45]].map(([x,z,w,h,d],i)=>({
+ x,z,w,d,spec:[x,z,w,h,d],building:[w/2+.35,h+.95,d/2+.45],shop:i===1
+}));
 function buildHouse(b,x,z,shop=false){const walls=shop?'#ffdcaa':'#fce5b9',roof=shop?'#237b81':'#d55137';const w=shop?4.4:3.7,d=shop?3.45:3.4;b.box(x,.98,z,w,1.88,d,walls);b.roof(x,1.91,z,w,d,1.64,roof);b.box(x,.74,z+d/2+.035,1.0,1.49,.095,shop?'#6b958b':'#a37b57');b.box(x,.8,z+d/2+.1,.68,.89,.12,shop?'#d0e8de':'#bd9b73');b.sphere(x+.31,1.07,z+d/2+.22,.07,.07,.07,'#f8d183');for(const xoff of[-w*.33,w*.33]){b.box(x+xoff,1.20,z+d/2+.075,.7,.68,.12,'#fffef2');b.box(x+xoff,1.20,z+d/2+.15,.48,.47,.06,'#8dc8d0');b.box(x+xoff,1.20,z+d/2+.188,.08,.48,.05,'#fffdf2')}
  if(shop){b.box(x,.18,z+d/2+1.0,4.9,.14,1.5,'#e6c693')} else {b.cylinder(x+1.15,3.2,z-.8,.25,1.3,8,'#d7baa0');b.box(x+1.15,3.8,z-.8,.58,.16,.58,'#bd8984')}
  if(b.architectureDetail){
@@ -605,7 +609,9 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  EXPANSION.ground(b);
  softwareGroundCount=b.vertices.length/9;
  // Houses and fenced gardens.
- buildHouse(b,-6,-5,false);buildHouse(b,6,-5,true);
+ b.foregroundBuildings=villageHouses.map(({spec,x,z,shop})=>({
+  spec,draw:()=>buildHouse(b,x,z,shop)
+ }));
  for(let i=0;i<6;i++){b.box(-8.25+i*.8,.32,-8.10,.10,.58,.13,'#f8eed4');b.box(3.7+i*.8,.32,-8.0,.10,.58,.13,'#f8eed4')}
  b.box(-6.25,.34,-8.08,4.3,.11,.10,'#f8eed4');b.box(5.7,.33,-7.99,4.3,.11,.10,'#f8eed4');
  const rnd=randSeed(37489); // Rebuilds after a battle must not relocate flowers.
@@ -627,7 +633,6 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  b.box(6.6,.24,7.65,5.65,.14,.12,'#e4cf9f');for(let i=0;i<5;i++){b.box(3.85+i*1.4,.43,7.65,.11,.51,.12,'#e4cf9f')}
  // Stump near the town square.
  b.cylinder(-2.4,.18,1.7,.62,.36,9,'#b18b61');b.cylinder(-2.4,.37,1.7,.53,.035,9,'#efcd95');
- b.foregroundBuildings=[];
  detailedBridge=b.architectureDetail&&!!WATER;
  EXPANSION.objects(b);
  REDEVELOPMENT.drawStatic(b,state.redevelopmentProgress);
@@ -728,7 +733,7 @@ function buildAvatar(b,x,z,yaw,bob=0,npc=false,floorY=0){
  ell(0,1.373+rise,0,.155,.165,.153,skin);
  b.setTransform(x,floorY+rise,z,yaw+.15*glance+.034*gait);
  const nod=animated&&talking?.045*Math.sin(sec*7):0;
- b.tiltHead(-.079+nod+.028*Math.abs(gait),1.37);
+ b.tiltHead(b.watchingSky&&!npc?-.39:-.079+nod+.028*Math.abs(gait),1.37);
  ell(0,1.871,-.093,.555,.532,.474,hair);
  ell(0,1.791,.088,.536,.495,.472,skin);
  b.portrait(0,1.791,.088,.536,.495,.472,{time,phase:npc?2780:0,gaze:glance,talk:talking,smile:lift>.75,brow:hair});
@@ -858,10 +863,31 @@ function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBui
  b.stride=reducedMotion?0:walkAmount*Math.sin(stepPhase);
  if(!overviewMode&&(!walkingSlow||cameraZoom<.60)&&useEnhancedGraphics())b.detailFocus={x:camFocus.x,z:camFocus.z};if(battleSession?.active){BATTLE.drawDynamic(b,now,battleSession);return b.toFloat()}if(indoor.room){drawRoomActors(b,now);return b.toFloat()}
  const lodFor=(x,z,height,important=false)=>SCENE_OPT?.actorDetail(sceneView,x,z,height,important)??1;
- const drawActor=(x,z,height,important,draw)=>{const tier=lodFor(x,z,height,important);if(tier>0){b.actorLod=sceneView&&tier===1&&SCENE_OPT.projectSphere(sceneView,x,height/2,z,height*.5).pixels<155?(sceneView.slow?.54:.68):tier;draw();b.actorLod=1;}};
+ const drawActor=(x,z,height,important,draw)=>{
+  const tier=lodFor(x,z,height,important);
+  if(!tier)return;
+  b.actorLod=tier;
+  if(sceneView&&tier===1){
+   const pixels=SCENE_OPT.projectSphere(sceneView,x,height/2,z,height*.5).pixels;
+   // Reserve full tessellation for the player, conversations and close-ups.
+   if(pixels<155)b.actorLod=sceneView.slow?.54:.68;
+   else if(!important&&pixels<235)b.actorLod=sceneView.slow?.68:.78;
+  }
+  draw();
+  b.actorLod=1;
+ };
  const facing=(angle)=>angle+.32*Math.sin(dialogueYaw-angle)*dialogueBlend;
  const bounce=reducedMotion?0:.016+.012*Math.sin(now*.0025)+.062*Math.abs(b.stride);
- if(!railRide.active&&!KART.active())drawActor(state.x,state.z,2.5,true,()=>buildAvatar(b,state.x,state.z,b.speaking?facing(Math.atan2(1.9-state.x,.9-state.z)):playerFacing,bounce,false,detailedBridge?WATER.deckHeight(state.x,state.z):0));
+ if(!railRide.active&&!KART.active())drawActor(state.x,state.z,2.5,true,()=>{
+  let yaw=b.speaking?facing(Math.atan2(1.9-state.x,.9-state.z)):playerFacing;
+  if(sceneView?.watchingSky){
+   const [x,z]=showOrigin();
+   yaw=Math.atan2(x-state.x,z-3-state.z);
+   b.watchingSky=true;
+  }
+  buildAvatar(b,state.x,state.z,yaw,bounce,false,detailedBridge?WATER.deckHeight(state.x,state.z):0);
+  b.watchingSky=false;
+ });
  drawActor(1.9,.9,2.5,b.speaking,()=>buildAvatar(b,1.9,.9,b.speaking?facing(Math.atan2(state.x-1.9,state.z-.9)):Math.sin(b.faceTime*.00031)*.65,.014+.014*Math.sin(b.faceTime*.002),true));
  // Rendering LOD only: resident paths and collision use the unchanged full simulation.
  b.smoothLighting=visualDetail;b.characterDetail=useEnhancedGraphics();
@@ -911,13 +937,6 @@ function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBui
 let cityNightBuffer=null,cityNightCount=0,cityNightData=null;
 function buildCityNightLights(){
  const b=new MeshBuilder();
- if(visualDetail)for(const x of [-6,6]){
-  const w=x===6?4.4:3.7,d=x===6?3.45:3.4;
-  b.sphere(x,2.47,-5+d/2+.264,.252,.252,.06,'#ffdb79',6,12);
-  for(const side of [-1,1])for(const j of [-.5,.5])
-   b.box(x+side*(w/2+.087),1.2,-5+j*(d-.65)/2,.012,.59,.52,'#ffcf7e');
- }
- for(const x of [-6,6]){const w=x===6?4.4:3.7,d=x===6?3.45:3.4;for(const off of [-w*.33,w*.33])b.box(x+off,1.20,-5+d/2+.19,.44,.43,.025,'#ffe0a0');}
  for(let i=0;i<6;i++)b.box(52.3-2.2+i*.88,1.28,-4.7+2.44,.49,1.50,.025,'#ffe3a9');
  b.box(52.3,4.10,-4.7+2.68,2.1,.39,.025,'#ffce80');
  b.box(59,1.02,-.8+1.48,1.83,1.13,.025,'#ffd69b');
@@ -930,11 +949,22 @@ function buildCityNightLights(){
   b.cylinder(x,5.21,z,.631,.91,10,'#fff2a6');
   for(const y of [2.08,3.08,4.04])b.box(x,y,z-1.21+.104*(y-.6),.196,.227,.016,'#ffce65');
  }
- if(visualDetail)lampBulbs=NIGHT_LIGHTS?.drawEmissive(b)||[];
+ // Both light passes index the same visibility mask, lamps first then houses.
+ lightRanges=visualDetail&&NIGHT_LIGHTS?NIGHT_LIGHTS.drawEmissive(b):[];
+ for(const {x,z,w,d} of villageHouses){
+  const first=b.vertices.length/9;
+  if(visualDetail){
+   b.sphere(x,2.47,z+d/2+.264,.252,.252,.06,'#ffdb79',6,12);
+   for(const side of [-1,1])for(const j of [-.5,.5])
+    b.box(x+side*(w/2+.087),1.2,z+j*(d-.65)/2,.012,.59,.52,'#ffcf7e');
+  }
+  for(const off of [-w*.33,w*.33])b.box(x+off,1.20,z+d/2+.19,.44,.43,.025,'#ffe0a0');
+  lightRanges.push({first,count:b.vertices.length/9-first});
+ }
  return b.toFloat();
 }
 function getNightMesh(){return cityNightData||(cityNightData=buildCityNightLights());}
-let lampBulbs=[];
+let lightRanges=[];
 function drawCityNightLights(now,shade,hidden){
  if(shade<.35||indoor.room||battleSession?.active)return;
  if(!cityNightBuffer){const data=getNightMesh();cityNightBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cityNightBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);cityNightCount=data.length/9;}
@@ -942,7 +972,7 @@ function drawCityNightLights(now,shade,hidden){
  gl.uniform1f(uOpacity,Math.min(1,(shade-.35)*4.5));
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
  bindGeometry(cityNightBuffer);
- if(hidden&&lampBulbs.length)NIGHT_LIGHTS.drawVisible(gl,cityNightCount,lampBulbs,hidden);
+ if(hidden&&NIGHT_LIGHTS)NIGHT_LIGHTS.drawVisible(gl,cityNightCount,lightRanges,hidden);
  else gl.drawArrays(gl.TRIANGLES,0,cityNightCount);
  gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(uOpacity,1);gl.uniform1f(uLight,shade);
 }
@@ -1100,7 +1130,7 @@ function drawSoftware(now,eye,aspect,lighting,centerOverride,sceneMinutes=state.
   if(vz>=-.2)return null;
   return {x:(vx/-vz*perspectiveX*.5+.5)*W,y:(-vy/-vz*perspectiveY*.5+.5)*H,scale:perspectiveY*H*.5/-vz};
  };
- const canvasNight=(kind)=>{if(enhancedNight)NIGHT_LIGHTS.drawCanvas(ctx,nightSources,project,lighting.darkness,kind,reducedMotion?0:now*.001)};
+ const canvasNight=(kind)=>{if(enhancedNight)NIGHT_LIGHTS.drawCanvas(ctx,nightSources,project,lighting.darkness,kind,reducedMotion?0:now*.001,sceneView?.hiddenLights)};
  const ambient=enhancedNight?[.70,.57,.36]:[.78,.64,.43];
  function process(data,start=0,end=data.length,opacity=1,emissive=false,clipNear=false){for(let i=start;i<end;i+=27){
   let tri=[],depth=0,skip=false;
@@ -1163,7 +1193,11 @@ function drawSoftware(now,eye,aspect,lighting,centerOverride,sceneMinutes=state.
  process(buildDynamic(now,false,sceneView));
  const ship=battleSession?.active?[]:buildRocketDynamic(now),alpha=battleSession?.active?0:SPACE.phase(now).opacity;
  if(alpha>0&&ship.length)process(ship,0,ship.length,alpha);
- if(enhancedNight&&lighting.darkness>.35){const lights=getNightMesh();process(lights,0,lights.length,Math.min(1,(lighting.darkness-.35)*3),true);}
+ if(enhancedNight&&lighting.darkness>.35){
+  const lights=getNightMesh(),level=Math.min(1,(lighting.darkness-.35)*3);
+  NIGHT_LIGHTS.eachVisible(lights.length/9,lightRanges,sceneView?.hiddenLights,
+   (first,count)=>process(lights,first*9,(first+count)*9,level,true));
+ }
  paint();canvasNight(0);
 }
 function resize(){const cssW=Math.max(1,canvas.clientWidth||window.innerWidth||360),cssH=Math.max(1,canvas.clientHeight||window.innerHeight||720);const dpr=ctx2d?1:(renderQuality?renderQuality.ratio(cssW,cssH,window.devicePixelRatio||1):Math.min(window.devicePixelRatio||1,1.7));const width=Math.floor(cssW*dpr),height=Math.floor(cssH*dpr);if(canvas.width!==width||canvas.height!==height){canvas.width=Math.max(1,width);canvas.height=Math.max(1,height)}if(gl)gl.viewport(0,0,canvas.width,canvas.height)}
@@ -1171,6 +1205,50 @@ let playerFacing=.39,walkAmount=0,stepPhase=0,previous=0,npcGiftToday=false,gest
 const cameraPan={x:0,z:0};
 // Use the same world-space camera azimuth for BOTH the projected scene and the D-pad.
 // Camera drag changes cameraYaw, whereas the rotate buttons change state.angle.
+// A shorter walking boom keeps the avatar readable. Preserve both ends of
+// the pinch range and give the path ahead more space than the grass behind.
+function walkLens(aspect,zoom,pitch){
+ const portrait=clamp((1.1-aspect)/.55,0,1);
+ const scale=1+(zoom-1)*(zoom<1?.76:1.55);
+ const radius=(10.2+.6*portrait)*scale;
+ const sky=clamp(-pitch/.65,0,1);
+ const orbit=clamp(.39+pitch*.74,0,1.48);
+ const reach=radius*Math.cos(orbit);
+ const eyeY=1.36+radius*Math.sin(orbit);
+ // Reserve a shallow viewing angle for the first upward swipe. A second,
+ // longer swipe can still deliberately frame the sky without the player.
+ const look=clamp((-pitch-.32)/.35,0,1);
+ const tilt=look*look*(3-2*look)*.16+Math.max(0,-pitch-.72)*1.75;
+ return {reach,eyeY,aimY:1.48+reach*Math.tan(tilt),fov:46+sky*12};
+}
+function showLens(range,zoom,pitch){
+ // Share one frame between the player's feet and the main burst at y=26.
+ const reach=(9+Math.max(0,11-range)*.35)*zoom;
+ const eyeY=1.22;
+ const burst=Math.atan2(26-eyeY,range+reach);
+ const elevation=burst*.45-pitch*.78;
+ return {reach,eyeY,aimY:eyeY+reach*Math.tan(clamp(elevation,-1.2,1.36)),
+  fov:clamp(1.25*burst*180/Math.PI+16,56,92)};
+}
+function showOrigin(){return state.currentIsland==='commerce'?[52,-4]:[11,-5]}
+let preShow=null;
+function beginShowView(){
+ if(!festivalShow)preShow={yaw:cameraYaw,zoom:cameraZoom,pitch:cameraPitch,pan:{...cameraPan},
+  overviewMode,industrialOverview,seaLineOverview};
+ const [x,z]=showOrigin();
+ festivalShow=true;overviewMode=false;seaLineOverview=false;industrialOverview=false;
+ cameraPan.x=cameraPan.z=0;camFocus.x=state.x;camFocus.z=state.z;
+ cameraYaw=Math.atan2(state.x-x,state.z-z+3)-state.angle;
+ cameraZoom=1;cameraPitch=0;
+}
+function endShowView(){
+ festivalShow=false;overviewMode=!!preShow?.overviewMode;
+ industrialOverview=!!preShow?.industrialOverview;seaLineOverview=!!preShow?.seaLineOverview;
+ cameraPitch=preShow?.pitch??0;cameraZoom=preShow?.zoom??1;cameraYaw=preShow?.yaw??0;
+ cameraPan.x=preShow?.pan.x??0;cameraPan.z=preShow?.pan.z??0;
+ preShow=null;
+ $('festivalViewBtn').textContent='花火を見る';
+}
 function viewHeading(){
  return (industrialOverview?0:seaLineOverview?-.24:overviewMode?state.angle-.52:state.angle)+cameraYaw;
 }
@@ -1335,6 +1413,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  const speed=4.1,{sx,sy,first}=takeWalkIntent();
  let stride=0;
  if(!paused&&!railRide.active&&!rocketCameraActive&&!KART.active()&&!battleSession?.active&&(sx||sy)){
+  if(festivalShow)endShowView();
   if(!indoor.room){leaveOverviewForMovement();cameraPan.x=0;cameraPan.z=0;}
   const move=screenMoveVector(sx,sy,indoor.room?0:viewHeading()),walkDt=walkingDelta(elapsed,first);
   const dx=move.x*speed*walkDt,dz=move.z*speed*walkDt;
@@ -1350,7 +1429,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  const airshowStatus=AIRSHOW?.phase(now);
  const airshowDemo=typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='airshow';
  const daylightAllowed=AIRSHOW?.isDay(state.timeMinutes)||airshowDemo;
- const airshowAllowed=!roomActive&&!battleSession?.active&&!KART.active()&&!rocketCameraActive&&!railRide.active&&fishing.stage==='idle';
+ const airshowAllowed=!festivalShow&&!roomActive&&!battleSession?.active&&!KART.active()&&!rocketCameraActive&&!railRide.active&&fishing.stage==='idle';
  const airshowButton=$('airshowBtn'),airshowHud=$('airshowHud');
  if(airshowDemo)document.documentElement.dataset.airshowPhase=String(Math.round(airshowStatus?.elapsed||0));
  if(airshowButton){
@@ -1380,7 +1459,9 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   }catch{}
  }
   const travelPoint=railRide.active?SEA.pointAt(railRide.from==='home'?railRide.progress:1-railRide.progress):null;
-  const festivalOrigin=state.currentIsland==='commerce'?[52,-4]:[11,-5];
+  const groundShow=festivalShow&&!overviewMode&&!roomActive&&!industrialOverview&&!seaLineOverview&&!launchView&&!travelPoint&&!fishingActive&&!KART.active()&&!battleSession?.active;
+  const launchSite=showOrigin();
+  const festivalOrigin=groundShow?[state.x,state.z]:launchSite;
   const focusX=cameraPan.x+(industrialOverview?45:launchView?SPACE.pad.x:festivalShow&&!roomActive?festivalOrigin[0]:travelPoint?travelPoint.x:fishingActive?(state.x-7)*.5:(seaLineOverview?31.5:overviewMode&&!roomActive?(state.currentIsland==='commerce'?53.2:1.0):state.x)), focusZ=cameraPan.z+(industrialOverview?29.5:launchView?SPACE.pad.z:festivalShow&&!roomActive?festivalOrigin[1]:travelPoint?travelPoint.z:fishingActive?(state.z+6)*.5:(seaLineOverview?-2.1:overviewMode&&!roomActive?(state.currentIsland==='commerce'?-4.5:-1.8):state.z));
   if(!roomActive){const follow=gestures?.isActive?.()?26:(fishingActive?3.6:9);
    const ease=1-Math.exp(-follow*Math.min(.25,elapsed));
@@ -1402,9 +1483,11 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   dialogueBlend=reducedMotion?target:target+(dialogueBlend-target)*Math.exp(-13*Math.min(.25,elapsed));
   if(Math.abs(dialogueBlend-target)<.002)dialogueBlend=target;
  }
- const distance=(walkingView?(aspect<.70?14.2:12.4):baseDistance)*cameraZoom;
+ const lens=walkingView?walkLens(aspect,cameraZoom,cameraPitch):
+  groundShow?showLens(Math.hypot(state.x-launchSite[0],state.z-launchSite[1]+3),cameraZoom,cameraPitch):null;
+ const distance=baseDistance*cameraZoom;
  const scenicAngle=viewHeading();
-  const baseHeight=walkingView?(aspect<.70?7.9:7.5)*Math.sqrt(cameraZoom):industrialOverview?(aspect<.70?84:62):fishingActive?9.2:(seaLineOverview?66:overviewMode?(state.currentIsland==='commerce'?36:32):14.6);
+  const baseHeight=industrialOverview?(aspect<.70?84:62):fishingActive?9.2:(seaLineOverview?66:overviewMode?(state.currentIsland==='commerce'?36:32):14.6);
   const pitch=clamp(cameraPitch,fishingActive?.03:-1.25,fishingActive?1.12:1.40);
   const spectator=launchView?(rocketCameraMode==='remote'?distantRocketSpectatorPose(spacePhase.lift,aspect):rocketSpectatorPose(spacePhase.lift,aspect)):null;
   // The low-frequency engine rumble gives a subtle ground camera jolt;
@@ -1415,8 +1498,9 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
    spectator.eye[1]+=Math.cos(now*.09)*shake*.45;
   }
   const kartCamera=KART.camera();const battleCamera=battleSession?.active?BATTLE.camera(battleSession,now):null;
-  const eye=battleCamera?battleCamera.eye:kartCamera?kartCamera.eye:roomActive?(aspect<.70?[0,12.3,20.7]:[0,8.2,13.6]):spectator?spectator.eye:travelPoint?[camFocus.x-8.5,12.5,camFocus.z+18.5]:[camFocus.x+Math.sin(scenicAngle)*distance*Math.cos(pitch),walkingView?Math.max(1.55,baseHeight+distance*Math.sin(pitch)):baseHeight+distance*Math.sin(pitch),camFocus.z+Math.cos(scenicAngle)*distance*Math.cos(pitch)];
- const center=battleCamera?battleCamera.center:kartCamera?kartCamera.center:roomActive?[0,.95,-.35]:spectator?spectator.center:[camFocus.x,walkingView?.92+clamp(-cameraPitch-.4,0,1)*16:clamp(-pitch,0,1.25)*28,camFocus.z];
+  const reach=lens?.reach??distance*Math.cos(pitch);
+  const eye=battleCamera?battleCamera.eye:kartCamera?kartCamera.eye:roomActive?(aspect<.70?[0,12.3,20.7]:[0,8.2,13.6]):spectator?spectator.eye:travelPoint?[camFocus.x-8.5,12.5,camFocus.z+18.5]:[camFocus.x+Math.sin(scenicAngle)*reach,lens?.eyeY??baseHeight+distance*Math.sin(pitch),camFocus.z+Math.cos(scenicAngle)*reach];
+ const center=battleCamera?battleCamera.center:kartCamera?kartCamera.center:roomActive?[0,.95,-.35]:spectator?spectator.center:[camFocus.x,lens?.aimY??clamp(-pitch,0,1.25)*28,camFocus.z];
  if(dialogueBlend>0){
   const mx=(state.x+1.9)*.5,mz=(state.z+.9)*.5;
   const separation=Math.hypot(state.x-1.9,state.z-.9);
@@ -1443,21 +1527,25 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   center[1]+=w*(airshowTarget.y-center[1])*.96;
   center[2]+=w*(airshowTarget.z-center[2])*.96;
  }
- viewFov=battleCamera?battleCamera.fov:kartCamera?kartCamera.fov:roomActive?52:(spectator?spectator.fov:industrialOverview?68:travelPoint?56:seaLineOverview?70:overviewMode?54:festivalShow&&aspect<.70?58:walkingView?46:48);
+ viewFov=battleCamera?battleCamera.fov:kartCamera?kartCamera.fov:roomActive?52:(spectator?spectator.fov:industrialOverview?68:travelPoint?56:seaLineOverview?70:overviewMode?54:lens?.fov??48);
   updateSpeechPosition(eye,center,aspect,viewFov*Math.PI/180);
  const sceneView=SCENE_OPT?.createView(lookAt(eye,center,[0,1,0]),viewFov*Math.PI/180,aspect,canvas.clientHeight||canvas.height,{slow:walkingSlow,focus:!overviewMode&&!seaLineOverview&&!industrialOverview?{x:state.x,z:state.z}:null})||null;
  if(shownFestival!==(festivalShow&&!roomActive))updateClockHud();
- if(sceneView&&walkingView&&(dialogueBlend>.1||cameraZoom<.72)){
+ if(sceneView&&lens&&(groundShow||dialogueBlend>.1||cameraZoom<=1.06)){
   const subjects=[[state.x,state.z]];
   if(dialogueBlend>.1)subjects.push([1.9,.9]);
   sceneView.blocksFace=(x,z,h,r,y)=>subjects.some(([px,pz])=>SCENE_OPT.blocksFace(eye,px,pz,x,z,h,r,y));
   sceneView.hiddenLamps=NIGHT_LIGHTS?.homeLamps.map(([x,z])=>sceneView.blocksFace(x,z,2.54,.19));
  }
- if(sceneView&&(walkingView||fishingActive)){
+ if(sceneView&&(lens||fishingActive)){
+  sceneView.watchingSky=groundShow;
   sceneView.hideCourse=state.currentIsland!=='commerce'&&state.x<29&&state.z<36;
   const blocks=(x,z,h,r)=>SCENE_OPT.blocksFace(eye,state.x,state.z,x,z,h,r,1.19)||
    (fishingActive&&SCENE_OPT.blocksFace(eye,-7,6,x,z,h,r+.62,.14));
   sceneView.blocksBuilding=c=>SCENE_OPT.blocksBuilding(eye,state.x,state.z,c);
+  const hiddenHouses=villageHouses.map(sceneView.blocksBuilding);
+  const hiddenLamps=sceneView.hiddenLamps||NIGHT_LIGHTS?.homeLamps.map(()=>false)||[];
+  sceneView.hiddenLights=visualDetail?hiddenLamps.concat(hiddenHouses):hiddenHouses;
   sceneView.blocksTree=c=>blocks(c.x,c.z,c.y*2,c.tree);
   if(fishingActive)sceneView.blocksFace=blocks;
  }
@@ -1528,7 +1616,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);
  bindGeometry(dynamicBuffer);gl.drawArrays(gl.TRIANGLES,0,d.length/9);
  gl.uniform1f(uDetail,0); // Emissive city lights retain their original color.
-  if(!battleSession?.active)drawCityNightLights(now,indoorShade,sceneView?.hiddenLamps);
+  if(!battleSession?.active)drawCityNightLights(now,indoorShade,sceneView?.hiddenLights);
  // Separate transparent rocket pass; smoke, village and launch tower stay opaque.
  const shipOpacity=battleSession?.active?0:SPACE.phase(now).opacity;
  if(shipOpacity>0){
@@ -1542,10 +1630,10 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   }
  }
  if(enhanced&&nightRenderer&&indoorShade>.30){
-  nightRenderer.draw(lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),indoorShade,reducedMotion?0:(now*.001)%(20*Math.PI),sceneView?.hiddenLamps);
+  nightRenderer.draw(lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),indoorShade,reducedMotion?0:(now*.001)%(20*Math.PI),sceneView?.hiddenLights);
   gl.useProgram(prog);
  }
- if(!roomActive&&!battleSession?.active&&worldFestivalRenderer){const launchOrigin=state.currentIsland==='commerce'?[52,-4]:[11,-5];worldFestivalRenderer.draw(festivalClock,fireworksIntensity,launchOrigin,lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),canvas.width/Math.max(1,canvas.clientWidth||1),reducedMotion)}
+ if(!roomActive&&!battleSession?.active&&worldFestivalRenderer){worldFestivalRenderer.draw(festivalClock,fireworksIntensity,launchSite,lookAt(eye,center,[0,1,0]),perspective(viewFov*Math.PI/180,aspect,.1,220),canvas.width/Math.max(1,canvas.clientWidth||1),reducedMotion)}
  paintBattleOverlay(now,battleCamera);
   requestAnimationFrame(render)}
 
@@ -2189,7 +2277,7 @@ function bindControls(){KART.bindControls(stopKartRace);
  const codes={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
  document.addEventListener('keydown',e=>{if(battleSession?.active){if(e.code==='Escape'){e.preventDefault();finishIslandBattle()}else if(/^Digit[1-4]$/.test(e.code)&&battleSession.phase==='command'){e.preventDefault();const choice=BATTLE.moves[Number(e.code.slice(-1))-1];if(choice)battleAction(choice.id)}else if(codes[e.code]||e.code==='Space'){e.preventDefault()}return}if(KART.active()){if(e.code==='Escape'){e.preventDefault();stopKartRace();return}if(KART.keyInput(e.code,true))e.preventDefault();return}if(fishing.stage!=='idle'){if(e.code==='Escape'){e.preventDefault();stopFishing()}else if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();if(!e.repeat)fishAction()}else if(codes[e.code])e.preventDefault();return}if(codes[e.code]){e.preventDefault();pressWalkDirection(codes[e.code])}else if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();if(!e.repeat)interact()}else if(e.code==='Escape'){if(!$('roomDialogue').hidden)closeRoomDialogue();else if(!$('panelOverlay').hidden)closePanel();else if(indoor.room)leaveRoom()}});document.addEventListener('keyup',e=>{if(KART.active()){if(KART.keyInput(e.code,false))e.preventDefault();return}if(codes[e.code]){e.preventDefault();input[codes[e.code]]=false}});window.addEventListener('blur',clearWalkInput);document.addEventListener('visibilitychange',()=>{if(document.hidden){clearWalkInput();document.querySelectorAll('[data-dir]').forEach(btn=>btn.classList.remove('pressed'));}});
  $('unstuckBtn')?.addEventListener('click',recoverPlayerToPlaza);
- $('kartBtn')?.addEventListener('click',()=>{if(!indoor.room&&!KART.active()&&!railRide.active&&fishing.stage==='idle')openPanel('kart')});$('redevelopmentHud').addEventListener('click',()=>{if(fishing.stage==='idle'&&!indoor.room)openPanel('redevelopment')});$('redevelopmentViewBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'){overviewMode=!overviewMode;$('redevelopmentViewBtn').classList.toggle('active',overviewMode);showToast(overviewMode?(state.currentIsland==='commerce'?'🏙️ 商業島を見渡そう':'🏗️ 島の再開発を見渡そう'):'🚶 いつもの視点に戻したよ')}});$('seaLineBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'&&!railRide.active)openPanel('sealine')});$('spaceportBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'&&!railRide.active)openPanel('spaceport')});$('industryBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'&&!railRide.active)openPanel('industry')});$('islandMapBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle')openPanel('map')});$('rotateLeft').addEventListener('click',()=>{state.angle-=Math.PI/4;save()});$('rotateRight').addEventListener('click',()=>{state.angle+=Math.PI/4;save()});$('cameraReset').addEventListener('click',()=>{rocketCameraActive=false;rocketCameraMode='pad';rocketViewOrigin=null;rocketPriorView=null;industrialOverview=false;cameraPan.x=0;cameraPan.z=0;gestures?.reset?.();state.angle=0;cameraZoom=1;cameraPitch=0;cameraYaw=0;overviewMode=false;seaLineOverview=false;$('redevelopmentViewBtn').classList.remove('active');save();showToast('📷 カメラを戻したよ')});$('actionBtn').addEventListener('click',()=>{if(fishing.stage==='idle')interact();else fishAction()});$('bagBtn').addEventListener('click',()=>openPanel('bag'));$('questBtn').addEventListener('click',()=>openPanel('quests'));$('nextDayBtn').addEventListener('click',saveNow);$('panelClose').addEventListener('click',closePanel);$('panelOverlay').addEventListener('click',e=>{if(e.target===$('panelOverlay'))closePanel()});
+ $('kartBtn')?.addEventListener('click',()=>{if(!indoor.room&&!KART.active()&&!railRide.active&&fishing.stage==='idle')openPanel('kart')});$('redevelopmentHud').addEventListener('click',()=>{if(fishing.stage==='idle'&&!indoor.room)openPanel('redevelopment')});$('redevelopmentViewBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'){overviewMode=!overviewMode;$('redevelopmentViewBtn').classList.toggle('active',overviewMode);showToast(overviewMode?(state.currentIsland==='commerce'?'🏙️ 商業島を見渡そう':'🏗️ 島の再開発を見渡そう'):'🚶 いつもの視点に戻したよ')}});$('seaLineBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'&&!railRide.active)openPanel('sealine')});$('spaceportBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'&&!railRide.active)openPanel('spaceport')});$('industryBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle'&&!railRide.active)openPanel('industry')});$('islandMapBtn').addEventListener('click',()=>{if(!indoor.room&&fishing.stage==='idle')openPanel('map')});$('rotateLeft').addEventListener('click',()=>{state.angle-=Math.PI/4;save()});$('rotateRight').addEventListener('click',()=>{state.angle+=Math.PI/4;save()});$('cameraReset').addEventListener('click',()=>{if(festivalShow)endShowView();rocketCameraActive=false;rocketCameraMode='pad';rocketViewOrigin=null;rocketPriorView=null;industrialOverview=false;cameraPan.x=0;cameraPan.z=0;gestures?.reset?.();state.angle=0;cameraZoom=1;cameraPitch=0;cameraYaw=0;overviewMode=false;seaLineOverview=false;$('redevelopmentViewBtn').classList.remove('active');save();showToast('📷 カメラを戻したよ')});$('actionBtn').addEventListener('click',()=>{if(fishing.stage==='idle')interact();else fishAction()});$('bagBtn').addEventListener('click',()=>openPanel('bag'));$('questBtn').addEventListener('click',()=>openPanel('quests'));$('nextDayBtn').addEventListener('click',saveNow);$('panelClose').addEventListener('click',closePanel);$('panelOverlay').addEventListener('click',e=>{if(e.target===$('panelOverlay'))closePanel()});
  // Safari: native TouchEvents for orbit/pinch, PointerEvents for mouse/pen.
  // Avoid resizing the WebGL drawing buffer on every touchstart/touchend.
  // Fallback keeps legacy embedded/offline versions and unit bootstraps working.
@@ -2221,13 +2309,24 @@ function bindControls(){KART.bindControls(stopKartRace);
   onGesture:active=>renderQuality?.setInteractive?.(active)
  });
  const festivalButton=$('festivalViewBtn');
- festivalButton.addEventListener('click',()=>{if(indoor.room){showToast('外に出ると花火を見られるよ');return}enableRareAudio();lastRareBurstKey=null;festivalShow=!festivalShow;if(festivalShow){cameraPitch=-.60;cameraZoom=.78;overviewMode=false;seaLineOverview=false;festivalStartedAt=performance.now();festivalButton.textContent='花火を終了';showToast('🎆 画面を上下にドラッグで見上げよう！')}else{cameraPitch=0;cameraZoom=1;festivalButton.textContent='花火を見る'}});
+ function watchFestival(overhead){
+  if(indoor.room){showToast('外に出ると花火を見られるよ');return}
+  if(!overhead&&festivalShow){endShowView();return}
+  enableRareAudio();lastRareBurstKey=null;
+  beginShowView();festivalStartedAt=performance.now();
+  if(overhead){
+   cameraYaw=0;cameraPitch=1.23;cameraZoom=.93;overviewMode=true;
+  }
+  festivalButton.textContent='花火を終了';
+  showToast(overhead?'🛰️ 花火を上空から見下ろそう！':'上下にドラッグで視点を調整');
+ }
+ festivalButton.addEventListener('click',()=>watchFestival(false));
  const overheadButton=$('fireworksOverheadBtn');
- overheadButton.addEventListener('click',()=>{if(indoor.room){showToast('外に出ると見られるよ');return}enableRareAudio();lastRareBurstKey=null;festivalShow=true;festivalStartedAt=performance.now();cameraPitch=1.23;cameraZoom=.93;overviewMode=true;seaLineOverview=false;festivalButton.textContent='花火を終了';showToast('🛰️ 花火を上空から見下ろそう！')});
+ overheadButton.addEventListener('click',()=>watchFestival(true));
  $('fishBack').addEventListener('click',stopFishing);$('roomDialogClose').addEventListener('click',closeRoomDialogue);
  $('startBtn').addEventListener('click',()=>{$('welcomeOverlay').hidden=true;paused=false;state.welcomeSeen=true;save();showToast('🌿 島を探検しよう！')});document.addEventListener('visibilitychange',()=>{if(document.hidden){BATTLE_AUDIO?.pause();if(fishing.stage!=='idle')stopFishing();if(watering.active)finishWatering();save()}else{if(battleSession?.active)BATTLE_AUDIO?.resume();syncRealClock();save()}});window.addEventListener('pageshow',()=>{syncRealClock();if(battleSession?.active)BATTLE_AUDIO?.resume()});window.addEventListener('pagehide',()=>{BATTLE_AUDIO?.pause();save()});
 }
-function start(){try{initializeGL();bindControls();syncRealClock();updateHud();setContext();$('poster').classList.add('hidden');$('loadingBanner').hidden=true;gameReady=true;if(!state.welcomeSeen){$('welcomeOverlay').hidden=false;paused=true}if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='train')beginSeaJourney();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='kart')startKartRace();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battle')startIslandBattle();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battlefx'){startIslandBattle();battleAction('thunder');}if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='fireworks'){festivalShow=true;festivalStartedAt=0;camFocus.x=state.currentIsland==='commerce'?52:11;camFocus.z=state.currentIsland==='commerce'?-4:-5;cameraPitch=-.60;cameraZoom=.78;overviewMode=false;seaLineOverview=false;$('festivalViewBtn').textContent='花火を終了'}
+function start(){try{initializeGL();bindControls();syncRealClock();updateHud();setContext();$('poster').classList.add('hidden');$('loadingBanner').hidden=true;gameReady=true;if(!state.welcomeSeen){$('welcomeOverlay').hidden=false;paused=true}if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='train')beginSeaJourney();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='kart')startKartRace();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battle')startIslandBattle();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battlefx'){startIslandBattle();battleAction('thunder');}if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='fireworks'){beginShowView();festivalStartedAt=0;$('festivalViewBtn').textContent='花火を終了'}
  if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='airshow'){
   AIRSHOW?.start(performance.now(),12*60,{preview:true,previewElapsed:5200});
  }
