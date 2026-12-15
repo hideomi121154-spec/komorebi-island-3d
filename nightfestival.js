@@ -193,7 +193,7 @@ const FACE_SHAPES=Object.fromEntries(FACE_KINDS.map(kind=>{
  return [kind,points];
 }));
 function rareAtCycle(cycle,group=0){const slot=group*10+(group===0?2+Math.floor(random(cycle*131+group*97+19)*8):Math.floor(random(cycle*131+group*97+19)*10));return {slot,faceType:FACE_KINDS[(cycle+group)%3]};}
-function renderFaceTexture(c,kind){c.clearRect(0,0,768,768);c.save();c.globalCompositeOperation='lighter';for(const p of FACE_SHAPES[kind]){const rgb=p.color.map(v=>Math.round(v*255)).join(',');c.fillStyle='rgb('+rgb+')';c.shadowColor=c.fillStyle;c.shadowBlur=10;c.beginPath();c.arc(384+p.x*250,384+p.y*250,3.8,0,TWO_PI);c.fill();}c.restore();}
+function renderFaceTexture(c,kind){c.clearRect(0,0,768,768);c.save();c.globalCompositeOperation='lighter';for(const p of FACE_SHAPES[kind]){const rgb=p.color.map(v=>Math.round(v*255)).join(',');c.fillStyle='rgb('+rgb+')';c.beginPath();c.arc(384+p.x*250,384+p.y*250,3.8,0,TWO_PI);c.fill();}c.restore();}
 const showPalette={gold:[1,.72,.31],red:[1,.23,.32],pink:[1,.30,.72],green:[.38,1,.63]};
 // Exactly one surprise in each group of ten launches, at a seeded random
 // position. This avoids dry spells without inflating the stated 10% frequency.
@@ -325,7 +325,7 @@ function createBurstBillboards(gl){
  if(typeof document==='undefined'||!document.createElement)return null;
  const canvas=document.createElement('canvas');
  canvas.width=canvas.height=512;
- const c=canvas.getContext('2d');
+ const c=canvas.getContext('2d',{willReadFrequently:true});
  if(!c)return null;
  const schemes={
   gold:{base:'255,181,52',hot:'255,243,184',rays:270},
@@ -366,13 +366,11 @@ function createBurstBillboards(gl){
    gradient.addColorStop(.67,'rgba('+scheme.base+',.91)');
    gradient.addColorStop(1,'rgba('+scheme.hot+',.10)');
    c.strokeStyle=gradient;
-   c.shadowColor='rgba('+scheme.base+',.85)';
-   c.shadowBlur=kind==='gold'?6.7:5.8;
    c.lineWidth=(kind==='gold'?.7:1.05)+random(seed*17+j*29)*1.0;
    c.beginPath();c.moveTo(x0,y0);
    c.quadraticCurveTo(sx,sy,x1,y1);c.stroke();
    if(j%2===0){
-    c.shadowBlur=3;c.fillStyle='rgba('+scheme.hot+',.85)';
+    c.fillStyle='rgba('+scheme.hot+',.85)';
     const rad=.9+1.2*random(seed*3+j*71);
     c.beginPath();c.arc(x1,y1,rad,0,TWO_PI);c.fill();
    }
@@ -392,6 +390,12 @@ function createBurstBillboards(gl){
    c.beginPath();c.arc(x,y,.36+random(j*67)*.68,0,TWO_PI);c.fill();
   }
   c.restore();}
+  // One soft bloom per completed burst instead of a blur for every spark.
+  // Drawing the canvas into itself samples a snapshot before the draw.
+  c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.48;
+  c.shadowColor=kind.startsWith('face-')?'#ffcc88':'rgb('+schemes[kind].base+')';
+  c.shadowBlur=kind.startsWith('face-')?10:7;
+  c.drawImage(canvas,0,0);c.restore();
   const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
@@ -401,6 +405,7 @@ function createBurstBillboards(gl){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   textures[kind]=texture;
  }
+ gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
  gl.bindTexture(gl.TEXTURE_2D,null);
  return {
   draw(ms,intensity,origin,view,proj){
@@ -447,7 +452,7 @@ function createBurstBillboards(gl){
 }
 function createWorldRenderer(gl){
  const vertex="attribute vec4 aWorld;attribute vec4 aTint;uniform mat4 uView;uniform mat4 uProj;uniform float uScale;varying vec4 vTint;void main(){vec4 p=uView*vec4(aWorld.xyz,1.0);gl_Position=uProj*p;float d=max(8.0,-p.z);gl_PointSize=clamp(aWorld.w*uScale*min(2.0,28.0/d),1.5,42.0);vTint=aTint;}";
- const fragment="precision mediump float;varying vec4 vTint;uniform float uLine;void main(){if(uLine>.5){gl_FragColor=vec4(vTint.rgb*1.15,vTint.a);return;}float r=length(gl_PointCoord-vec2(.5))*2.0;float halo=pow(max(0.0,1.0-r),3.2);float core=1.0-smoothstep(.025,.35,r);float glint=1.0-smoothstep(.0,.11,r);float a=(.15*halo+.78*core+.24*glint)*vTint.a;gl_FragColor=vec4(vTint.rgb*(.82+.38*glint),a);}";
+ const fragment="precision mediump float;varying vec4 vTint;uniform float uLine;void main(){if(uLine>.5){gl_FragColor=vec4(vTint.rgb*1.15,vTint.a);return;}float r=length(gl_PointCoord-vec2(.5))*2.0;float halo=pow(max(0.0,1.0-r),3.2);float core=1.0-smoothstep(.025,.35,r);float glint=1.0-smoothstep(.0,.11,r);float a=(.42*halo+.68*core+.34*glint)*vTint.a;gl_FragColor=vec4(vTint.rgb*(.82+.38*glint),a);}";
  const program=gl.createProgram();
  const vs=createShader(gl,gl.VERTEX_SHADER,vertex),fs=createShader(gl,gl.FRAGMENT_SHADER,fragment);
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);

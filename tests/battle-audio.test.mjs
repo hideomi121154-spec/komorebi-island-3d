@@ -44,3 +44,22 @@ test('audio gracefully degrades on unsupported browsers and honors saved mute',(
  assert.equal(boot(false).audio.start(),false);
  const {audio,counts}=boot(true,'off');assert.equal(audio.enabled(),false);audio.start();audio.tick(null,100);assert.equal(counts().starts,0);
 });
+
+test('a direct battle demo defers audio creation until user activation',()=>{
+ let created=0,unlock;
+ const window={
+  navigator:{userActivation:{hasBeenActive:false}},
+  addEventListener(type,fn){assert.equal(type,'click');unlock=fn},
+  AudioContext:class {
+   constructor(){created++;this.currentTime=0}
+   createGain(){return {gain:{},connect(){}}}
+  }
+ };
+ runInNewContext(src,{window});
+ const audio=window.KomorebiBattleAudio;
+ audio.start();audio.resume();
+ assert.equal(created,0);
+ window.navigator.userActivation.hasBeenActive=true;
+ unlock();
+ assert.equal(created,1);
+});

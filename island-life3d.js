@@ -16,28 +16,60 @@ const residents=[
  {name:'犬',kind:'animal',variant:'dog',x:4.7,z:6.0,rx:2.2,rz:1.2,speed:.00036,phase:2.7},
  {name:'レッサーパンダ',kind:'animal',variant:'redpanda',x:-.2,z:7.3,rx:1.5,rz:.9,speed:.00020,phase:4.2}
 ];
-const ground=(b,x,z)=>b.sphere(x,.025,z,.38,.025,.28,'#82b876',8,12);
-function person(b,a,t,walking){
- const step=Math.sin(t*11)*.23*(walking?1:0.13),swing=Math.sin(t*11)*.19*(walking?1:.12);
- const skin='#f6d9bb',pants='#9aa7a3';
- b.sphere(0,1.64,0,.39,.43,.36,skin,8,12);
- b.sphere(0,1.91,-.045,.42,.22,.38,a.hair,12,20);
- for(let i=0;i<5;i++)b.sphere((i-2)*.13,1.91-(i%2)*.05,.25,.11,.14,.15,a.hair,8,12);
- if(a.style===1||a.style===3){b.cylinder(0,2.08,-.04,.46,.16,9,a.style===3?'#e8b947':'#609a65');b.box(0,2.02,.26,.68,.06,.30,a.style===3?'#dca73d':'#508756')}
- if(a.style===2){b.sphere(-.38,1.62,-.02,.17,.28,.20,a.hair,8,12);b.sphere(.38,1.62,-.02,.17,.28,.20,a.hair,8,12)}
+const ground=(b,x,z)=>b.sphere(x-.08,.025,z-.04,.44,.014,.31,'#66885d',3,10);
+function person(b,a,t,still,motion){
+ const tick=still?0:t,step=still?0:motion.stride;
+ const shirt=a.shirt,skin='#ffdbb7',cream='#fff1d2',pants='#435973';
+ const small=b.actorLod<.65,cap=a.style===1||a.style===3;
+ const shade=a.style===3?'#db8625':a.style===1?'#308167':'#b95b4c';
+ const breath=.011*Math.sin(2.53*tick+a.phase),look=still?0:Math.sin(tick*1.41)*motion.idle;
+ const parent=b.transform;
+ const orb=(x,y,z,w,h,d,c,tilt=0)=>b.smoothSphere(x,y,z,w,h,d,c,w>.34?8:w<.11?3:5,w>.34?14:w<.11?7:9,0,tilt);
+ const greet=motion.idle*Math.pow(Math.max(0,Math.sin(tick*2.35+a.phase)),3);
  for(const side of [-1,1]){
-  b.sphere(side*.16,1.68,.33,.105,.135,.055,'#352b31',10,16);
-  b.sphere(side*.16,1.68,.375,.084,.108,.035,'#fffdf5',10,16);
-  b.sphere(side*.16,1.68,.403,.061,.086,.024,'#795137',10,16);
-  b.sphere(side*.16,1.69,.424,.037,.060,.015,'#352b31',8,12);
-  b.sphere(side*.16-.019,1.73,.438,.021,.025,.009,'#ffffff',8,12);
-  b.box(side*.20,.33,step*side*.25,.21,.52,.24,pants);
-  b.sphere(side*.20,.09,.12+step*side*.65,.18,.12,.25,'#f0eee3',8,12);
-  b.sphere(side*.49,.99,-swing*side,.15,.31,.17,skin,8,12);
+  const swing=.158*step*side,foot=still?0:.073*Math.max(0,motion.lift*side);
+  orb(side*.16,.389+foot*.5,swing*.48,.135,.24,.135,skin);
+  orb(side*.16,.22+foot,swing,.14,.113,.14,cream);
+  orb(side*.16,.085+foot,.055+swing,.17,.074,.207,cream);
+  orb(side*.16,.147+foot,.04+swing,.168,.101,.192,shade);
+  orb(side*.164,.553,swing*.22,.187,.194,.193,pants);
+  const reach=(side>0&&a.style!==3)?greet:0;
+  orb(side*.373,1.055+breath,.012-swing*.33,.139,.174,.153,shirt,side*.26);
+  orb(side*.405,1.008+breath,.012-swing*.43,.133,.073,.146,cream);
+  orb(side*(.443+.114*reach),.904+reach*.185,.025-swing*.75,.112,.188,.116,skin,-side*reach*.82);
+  orb(side*(.442+.184*reach),.774+.536*reach,.043-swing,.122,.126,.119,skin);
  }
- b.sphere(0,1.05,0,.44,.57,.32,a.shirt,8,12);
- b.sphere(0,1.54,.35,.075,.055,.025,'#d68f85',8,12);
- if(a.style===3)b.box(0,1.05,.30,.53,.12,.06,'#fff4d2');
+ orb(0,.941+breath,0,.39,.415,.28,shirt);
+ orb(0,.744+breath,0,.365,.112,.269,cream);
+ if(a.style===2)b.cylinder(0,.651,0,.411,.228,16,shade,.328);
+ if(a.style===3)b.box(0,.953,.264,.53,.092,.043,cream);
+ for(const side of [-1,1])orb(side*.118,1.194+breath,.181,.149,.077,.086,cream,side*.39);
+ orb(0,1.106+breath,.267,.055,.055,.04,shade);
+ // Rotate the entire head locally, never the resident's route or collision disc.
+ b.setTransform(parent.x,parent.y+breath,parent.z,motion.yaw+.35*look);
+ b.tiltHead(-.066+.055*motion.idle*Math.sin(tick*2),1.25);
+ orb(0,1.695,-.097,.474,.47,.383,a.hair);
+ orb(0,1.621,.073,.452,.431,.384,skin);
+ b.portrait(0,1.621,.073,.452,.431,.384,{time:tick*1000,phase:301*a.phase,gaze:look,smile:greet>.73,brow:a.hair});
+ for(const side of [-1,1]){
+  orb(side*.428,1.543,.055,.095,.107,.097,skin);
+  orb(side*.391,1.804,.141,.111,.203,.162,a.hair,side*.14);
+  if(a.style===2)orb(side*.38,1.55,-.123,.144,.281,.184,a.hair,side*.2);
+ }
+ for(let j=0;j<4;j++)orb((j-1.5)*.142,1.918+Math.abs(j-1.5)*.02,.287,.122,.176,.103,a.hair,j<3?-.81:.47);
+ if(cap){
+  orb(0,2.017,-.052,.489,.224,.455,a.style===3?'#ffbd46':'#4da681');
+  b.cylinder(0,2.049,-.052,.487,.085,18,shade,.48);
+  orb(0,2.024,.332,.434,.047,.334,shade);
+  if(!small){
+   orb(0,2.143,.332,.099,.094,.04,cream);
+   orb(0,2.143,.368,.053,.051,.019,'#ffb734');
+  }
+ }else{
+  orb(-.384,1.883,.284,.1,.053,.04,shirt,-.42);
+  orb(-.34,1.823,.295,.095,.036,.037,cream,-.48);
+ }
+ b.transform=parent;
 }
 function panda(b,t){
  const foot=Math.sin(t*12)*.15;
@@ -115,7 +147,7 @@ const paths=[
 const pause=[2.8,1.2,2.4,8,5,6,3,2.1,3.5,7,1.1,4.5];
 const pace=[.8,1.1,.65,.4,.55,.35,.95,1.0,.85,.32,1.8,.7];
 const phases=[0,5.1,12.4,3.3,9.2,18.1,7.6,14.2,2.4,8.1,11.2,6.3];
-function pose(a,now){
+function pose(a,now,motion=null){
  const index=residents.indexOf(a);
  if(index<0)return {x:a.x,z:a.z,yaw:0,t:now*.001,walking:false};
  const route=paths[index],speed=pace[index],stop=pause[index];
@@ -137,18 +169,33 @@ function pose(a,now){
  const x=segment.from[0]+(segment.to[0]-segment.from[0])*eased;
  const z=segment.from[1]+(segment.to[1]-segment.from[1])*eased;
  const yaw=Math.atan2(segment.to[0]-segment.from[0],segment.to[1]-segment.from[1]);
+ if(motion){
+  // Use distance on the eased path for footsteps. When resting, gently turn
+  // toward the next waypoint before setting off, including across the loop.
+  const next=route[(route.indexOf(segment.to)+1)%route.length];
+  const turn=Math.atan2(next[0]-x,next[1]-z)-yaw;
+  const since=elapsed-segment.travel;
+  const k=Math.max(0,Math.min(1,(since-stop+.53)/.53));
+  motion.yaw=yaw+Math.atan2(Math.sin(turn),Math.cos(turn))*k*k*(3-2*k);
+  motion.idle=Math.max(0,Math.min(1,since*3,(stop-since)*3));
+  const phase=eased*segment.travel*speed*4.65;
+  const weight=Math.min(1,5*u,5*(1-u));
+  motion.stride=Math.sin(phase)*weight;
+  motion.lift=Math.cos(phase)*weight;
+ }
  return {x,z,yaw,t:now*.001+phases[index],walking};
 }
 function drawDynamic(b,now,options={}){
  for(const a of residents){
-  const p=pose(a,now),bob=p.walking?Math.abs(Math.sin(p.t*6))*(a.kind==='monster'?.12:.045):a.kind==='monster'?.035*Math.sin(p.t*2):0;
+  const motion=a.kind==='person'?{}:null;
+  const p=pose(a,now,motion),bob=options.reducedMotion?0:motion?.034*Math.abs(motion.stride):p.walking?Math.abs(Math.sin(p.t*6))*(a.kind==='monster'?.12:.045):a.kind==='monster'?.035*Math.sin(p.t*2):0;
   const tier=options.lodFor?.(p.x,p.z,a.kind==='person'?2.3:2.1)||0;
   if(options.lodFor&&tier<=0)continue;
   const previousLod=b.actorLod;
   if(options.lodFor)b.actorLod=tier;
   ground(b,p.x,p.z);
-  b.setTransform(p.x,bob,p.z,p.yaw);
-  if(a.kind==='person')person(b,a,p.t,p.walking);
+  b.setTransform(p.x,bob,p.z,motion?.yaw??p.yaw);
+  if(a.kind==='person')person(b,a,p.t,options.reducedMotion,motion);
   else if(a.kind==='monster')monster(b,a,p.t);
   else if(a.variant==='panda')panda(b,p.t);
   else if(a.variant==='dog')dog(b,p.t);

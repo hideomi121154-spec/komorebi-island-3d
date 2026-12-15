@@ -65,7 +65,7 @@ test('scoreboard displays fictional event partners in both title and iPhone HUD'
  assert.match(html,/KOMO MOTOR/);
  assert.match(html,/MINT ENERGY/);
  assert.match(html,/NOVA TECH/);
- assert.match(html,/kart3d\.js\?v=20261113-v38/);
+ assert.match(html,/kart3d\.js\?v=[0-9]{8}-[a-z0-9-]+"/);
  assert.match(css,/\.kart-sponsor-strip/);
  assert.match(source,/観客席から大歓声/);
 });

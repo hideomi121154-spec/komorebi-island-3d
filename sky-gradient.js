@@ -28,6 +28,10 @@ function createRenderer(gl){
     vec3 cloudTint=mix(vec3(.25,.33,.46),mix(vec3(.78,.85,.90),vec3(.99,.98,.94),smoothstep(.49,.76,n)),day);
     c=mix(c,cloudTint,cloud*(.42+.48*day));
    }
+   if(uDark>.43){
+    float moon=length(ray-normalize(vec3(.26,.32,-1.)));
+    c+=vec3(1.,.92,.68)*smoothstep(.43,.74,uDark)*(.77*(1.-smoothstep(.036,.038,moon))+.25*(1.-smoothstep(.01,.17,moon)));
+   }
    if(uSun.y>0.0&&day>.01){
     float s=max(0.0,dot(ray,uSun));
     c=mix(c,vec3(1.0,.76,.40),pow(s,24.0)*.30*day);

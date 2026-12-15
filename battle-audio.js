@@ -6,10 +6,18 @@ let on=true,ctx=null,master=null,noiseBuffer=null,running=false,paused=false,nex
 let voices=new Set(),seen=new Set(),current=null;
 try{on=window.localStorage?.getItem(KEY)!=='off'}catch{}
 const clamp=(v)=>Math.max(0,Math.min(1,v));
+// A direct battle demo can start before the first touch. Defer sound only.
+function unlock(){
+ if(running&&!paused&&on&&!ctx)resume();
+}
 function ensure(){
  const A=window.AudioContext||window.webkitAudioContext;
  if(!A||!on)return false;
  try{
+  if(!ctx&&window.navigator?.userActivation?.hasBeenActive===false){
+   window.addEventListener('click',unlock,{once:true,capture:true});
+   return false;
+  }
   if(!ctx||ctx.state==='closed'){
    ctx=new A();master=ctx.createGain();master.gain.value=.24;master.connect(ctx.destination);
    noiseBuffer=null;

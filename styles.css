@@ -425,8 +425,6 @@
 .island-menu-section{font-size:11px;font-weight:800;color:#5a7669;margin:9px 0 5px}
 .island-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #app .island-menu .island-menu-grid button,#app .island-menu .island-menu-grid a{position:static;inset:auto;width:100%;height:auto;min-height:44px;display:flex;align-items:center;justify-content:flex-start;gap:6px;text-align:left;padding:8px 9px;border:1px solid #d7e4d8;border-radius:10px;background:#edf5e9;color:#416456;font-size:13px;font-weight:800;box-shadow:none;white-space:normal;line-height:1.25;text-decoration:none;touch-action:pan-y;flex:none}
-#app .island-menu .island-menu-grid [data-menu-label]{font-size:19px}
-#app .island-menu .island-menu-grid [data-menu-label]::after{content:attr(data-menu-label);font-size:12px}
 #app .island-menu .island-menu-grid .active{background:#d1e9d7;border-color:#90bca2}
 #app .island-menu .island-menu-grid #battleBtn{background:#fff0d4;color:#795433}
 #app .island-menu .festival-controls{display:contents;position:static;pointer-events:auto}
@@ -461,4 +459,113 @@
 #app .space-launch-hud{top:calc(env(safe-area-inset-top) + 66px);min-width:0;max-width:70vw;background:#17384d80;color:#fff2d1;border:0;box-shadow:none;font-size:12px;padding:6px 10px}
 #app.cinematic-view .bottom-ui{display:none!important}
 #app.cinematic-view .top-hud{opacity:.68}
+#app.cinematic-view .toast{
+ top:auto;bottom:calc(10px + env(safe-area-inset-bottom));width:max-content;
+ font-size:13px;padding:7px 14px;color:#fff8e6;background:#123d47dc;border-color:#ffffff44
+}
 @media(max-height:450px){#app .bottom-ui .dpad{width:117px;height:117px;min-width:117px;min-height:117px}#app .bottom-ui:not(.fishing-mode) .act-main{width:62px;height:62px;min-height:62px}}
+
+/* Coastal enamel. Keep the thumb controls out of the center of the village. */
+#app {
+ --lagoon:#115853;
+ --porcelain:#fffaeb;
+ --bronze:#874414;
+ --edge:0 2px 0 #784d2c38,0 4px 10px #153e3730;
+ font-family:ui-rounded,"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+ font-variant-numeric:tabular-nums;
+}
+#app button,#app .dimension-link {font-family:inherit}
+#app .top-hud {left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+#app .top-hud .brand, #app .top-hud .top-right .pill {
+ color:var(--lagoon);background:var(--porcelain);box-shadow:var(--edge);border:1px solid #fff;
+ text-shadow:none;border-radius:22px;
+}
+#app .top-hud .brand {padding:5px 13px 5px 6px;gap:7px}
+#app .brand-leaf,.welcome-icon {display:block;width:33px;height:33px;background:url("island-mark.svg") center/contain no-repeat}
+#app .brand strong {font:900 clamp(10px,2.85vw,13px)/1.25 ui-rounded,system-ui,sans-serif;letter-spacing:.045em}
+#app .top-hud .brand strong em {color:inherit;background:none}
+#app .top-hud .clock-pill {margin-top:2px;padding:0;color:#466963;background:none;font-size:11px;font-weight:700;line-height:1.22;white-space:nowrap}
+#app .top-hud .top-right {gap:5px;margin-top:4px}
+#app .top-hud .top-right .pill {padding:6px 10px;font-size:12px;line-height:18px;min-height:32px;font-weight:800}
+#app .pill.gold::before {
+ content:"";display:inline-block;vertical-align:-2px;width:12px;height:12px;margin-right:4px;
+ border-radius:50%;background:radial-gradient(circle,#fff3ab 20%,#f8b32c 22% 51%,#ffe188 53%);
+ border:1.5px solid #da8c27;box-shadow:0 1px 0 #ae671e;
+}
+#app .island-menu {right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 56px)}
+#app .island-menu #islandMenuToggle,#app .bottom-ui .dpad button {
+ background:#104e4bea;color:var(--porcelain);border:1.5px solid #fff5dace;
+ border-radius:50%;box-shadow:var(--edge);text-shadow:none;
+}
+#app .island-menu #islandMenuToggle {font-size:21px}
+#app .island-menu #islandMenuPanel {background:var(--porcelain);border:2px solid white;border-radius:23px;padding:14px;color:var(--lagoon)}
+#app .island-menu .island-menu-grid :is(button,a) {border-radius:13px;color:var(--lagoon);background:#edf5e9;border-color:#ccdfd3}
+#app .island-menu .island-menu-grid .active {background:#ffdf91;border-color:#e8bc60}
+#app .bottom-ui {padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 16px)}
+#app .bottom-ui .dpad {width:136px;height:136px;min-width:136px;min-height:136px}
+#app .bottom-ui .dpad button {font-size:0;border-color:#fff9e4ad}
+#app .bottom-ui .dpad button::before {
+ content:"";width:10px;height:10px;border-top:3px solid currentColor;border-left:3px solid currentColor;
+ border-radius:2px;transform:rotate(var(--turn,-45deg));
+}
+#app .dpad .up {--turn:45deg}
+#app .dpad .down {--turn:225deg}
+#app .dpad .right {--turn:135deg}
+#app .bottom-ui .dpad .center {background:var(--porcelain);color:var(--lagoon)}
+#app .bottom-ui .dpad .center::before {width:14px;height:14px;border:2px solid currentColor;border-radius:50%;box-shadow:inset 0 0 0 4px var(--porcelain);background:currentColor}
+#app .bottom-ui .dpad button.pressed,#app .island-menu #islandMenuToggle[aria-expanded=true] {background:#ffce68;color:var(--lagoon);transform:translateY(2px)}
+#app .bottom-ui:not(.fishing-mode) .actions {width:min(46vw,186px);gap:9px}
+#app .bottom-ui:not(.fishing-mode) .hint {
+ background:#124945e6;border-radius:14px;color:#fffff0;font-size:11px;font-weight:650;
+ line-height:1.4;padding:5px 10px;max-width:100%;max-height:none;text-shadow:none;
+}
+#app .bottom-ui:not(.fishing-mode) .act-main {
+ border-radius:38px;min-height:58px;height:auto;min-width:104px;width:auto;max-width:100%;padding:12px 17px;
+ background:linear-gradient(#ffe99e,#ffc059);color:#533319;border:3px solid var(--porcelain);
+ box-shadow:0 4px 0 #bc722c,0 8px 13px #70411d3d;font-size:15px;font-weight:900;
+}
+#app .act-main:active {transform:translateY(3px)}
+#app .welcome {background:var(--porcelain);border:3px solid white;border-radius:28px;color:var(--lagoon);padding:22px}
+#app .welcome-icon {margin:auto;width:62px;height:62px}
+#app .welcome h2 {font-size:23px;letter-spacing:.05em}
+#app .welcome p {font-size:15px;line-height:1.75}
+#app .welcome .tips {background:#e4f2e5;padding:14px 16px}
+#app .welcome .tips span::before {content:"";display:inline-block;border-radius:50%;width:6px;height:6px;margin:0 10px 2px 0;background:#318a76}
+#app .welcome .primary {background:var(--lagoon);border-radius:28px;box-shadow:0 3px #093733}
+@media(max-width:359px){
+ #app .top-hud .top-right .pill {padding:5px 6px;font-size:11px}
+ #app .brand-leaf {display:none}
+ #app .top-hud .brand {padding:6px 10px}
+}
+@media(max-height:480px){
+ #app .bottom-ui {bottom:max(9px,env(safe-area-inset-bottom))}
+ #app .bottom-ui .dpad {gap:0;width:132px;height:132px;min-width:132px;min-height:132px}
+ #app .welcome {max-height:90dvh;overflow-y:auto}
+}
+
+/* One 24-unit cell per action. Button text remains readable without the sprite. */
+@supports ((-webkit-mask-image:url("")) or (mask-image:url(""))){
+ #app .island-menu-grid :is(button,a)::before{
+  content:"";flex:0 0 20px;width:20px;height:20px;background:currentColor;
+  -webkit-mask:url("island-controls.svg") calc(var(--cell) * -20px) 0/360px 20px no-repeat;
+  mask:url("island-controls.svg") calc(var(--cell) * -20px) 0/360px 20px no-repeat;
+ }
+ #bagBtn{--cell:0}
+ #questBtn{--cell:1}
+ #nextDayBtn{--cell:2}
+ #menuCameraReset{--cell:3}
+ #unstuckBtn{--cell:4}
+ #rotateLeft{--cell:5}
+ #rotateRight{--cell:6}
+ #islandMapBtn{--cell:7}
+ #redevelopmentViewBtn{--cell:8}
+ #seaLineBtn{--cell:9}
+ #spaceportBtn{--cell:10}
+ #industryBtn{--cell:11}
+ #kartBtn{--cell:12}
+ #dimensionGateBtn{--cell:13}
+ #battleBtn{--cell:14}
+ #airshowBtn{--cell:15}
+ #festivalViewBtn{--cell:16}
+ #fireworksOverheadBtn{--cell:17}
+}

@@ -89,8 +89,14 @@ const oldHomeObjects=E.objects;
 E.objects=b=>{
  oldHomeObjects(b);
  // Six and eight metre buildings stand several times taller than the avatar.
- house(b,-21.1,-5.0,4.70,5.95,3.86,'#d4a17f','#eed7b4');
- house(b,-18.0,9.3,5.70,8.25,4.20,'#93b7b5','#e4e2d3');
+ const buildings=[
+  [-21.1,-5.0,4.70,5.95,3.86,'#d4a17f','#eed7b4'],
+  [-18.0,9.3,5.70,8.25,4.20,'#93b7b5','#e4e2d3']
+ ];
+ for(const spec of buildings){
+  if(b.foregroundBuildings)b.foregroundBuildings.push({spec,draw:()=>house(b,...spec)});
+  else house(b,...spec);
+ }
  // Keep the expanded western districts open for future player construction.
  // Village fountain and seating; all placed away from the old collectible trees.
  b.ellipseDisc(-21,.10,-.36,1.18,.93,'#e4d6b9',18);

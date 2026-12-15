@@ -61,7 +61,7 @@ test('Game clock and sky renderer are linked to the island',()=>{
 test('Real-time clock does not fast-forward and uses a read-only JST HUD',()=>{
  assert.match(html,/id="timePill"/);
  assert.match(html,/日本標準時と同期中/);
- assert.match(html,/💾 セーブ/);
+ assert.match(html,/id="nextDayBtn"[^>]*>セーブ</);
  assert.doesNotMatch(html,/🌙 翌日へ|clock-fast.*>›/);
  assert.match(js,/DAYLIGHT\.realTimeAt\(/);
  assert.match(js,/DAYLIGHT\.calendarDayDiff\(/);
