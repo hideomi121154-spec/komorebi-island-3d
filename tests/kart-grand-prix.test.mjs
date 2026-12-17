@@ -114,3 +114,64 @@ test('HTML touch interface provides item button and item world animation',()=>{
  assert.match(source,/KeyE/);
  assert.match(game,/komorebi_island_3d_v01/);
 });
+
+test('rear start counts lap one and shows eighth place through countdown',()=>{
+ const {kart}=boot();kart.start({playerAtBack:true});
+ const s=kart.getState();
+ assert.equal(s.countdown,3);
+ assert.equal(s.place,8);
+ assert.equal(s.lap,1);
+ kart.step(.05);
+ assert.equal(kart.getState().player.distance,s.player.distance);
+});
+
+test('drift releases two levels of boost and braking cancels the charge',()=>{
+ function drive(frames,brake=false){
+  const {kart}=boot();kart.start({playerAtBack:true});
+  for(let i=0;i<270;i++)kart.step(1/60);
+  kart.setInput('left',true);kart.setInput('drift',true);
+  for(let i=0;i<frames;i++)kart.step(1/60);
+  const charge=kart.getState().driftLevel;
+  kart.setInput('brake',brake);kart.setInput('drift',false);kart.step(1/60);
+  return [charge,kart.getState().player.boost];
+ }
+ const [blue,normal]=drive(32),[gold,large]=drive(60);
+ assert.deepEqual(drive(8),[0,0]);
+ assert.equal(blue,1);assert.equal(gold,2);
+ assert.ok(large>normal&&normal>0);
+ assert.deepEqual(drive(60,true),[2,0]);
+});
+
+test('the same assisted cornering strategy can finish at 20, 30 and 60 Hz',()=>{
+ for(const hz of [20,30,60]){
+  const {kart}=boot();kart.start({playerAtBack:true});
+  for(let i=0;i<hz*95&&!kart.finished();i++){
+   const {player:p}=kart.getState();
+   assert.ok(Math.abs(p.lane)<kart.WIDTH);
+   const change=kart.at(p.distance+9).yaw-kart.at(p.distance).yaw;
+   const turn=Math.atan2(Math.sin(change),Math.cos(change));
+   kart.setInput('left',turn>.25);
+   kart.setInput('right',turn<-.25);
+   kart.setInput('drift',Math.abs(turn)>.25);
+   kart.step(1/hz);
+  }
+  assert.ok(kart.finished());
+  assert.equal(kart.getState().lap,3);
+ }
+});
+
+test('dash pads reward the painted line and can be missed',()=>{
+ function pass(steer){
+  const {kart}=boot();kart.start();
+  const pad=kart.DASH_PADS[1];
+  for(let i=0;i<1200;i++){
+   const {player:p}=kart.getState();
+   if(p.distance>=pad.distance)return p.boost;
+   if(p.distance>=pad.distance-7)kart.setInput(steer,true);
+   kart.step(1/60);
+  }
+  assert.fail('pad never reached');
+ }
+ assert.ok(pass('right')>0);
+ assert.equal(pass('left'),0);
+});

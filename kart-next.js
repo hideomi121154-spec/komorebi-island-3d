@@ -2,7 +2,7 @@
    Imported engine failure never affects the legacy island or existing save data. */
 import {TYPES,readWallet,selectValid,estimateOdds,makeTicket,placeTicket,settleTicket,recoverInterrupted,ticketLabel} from './kart-forecast.mjs';
 const $=id=>document.getElementById(id);
-const DRIVER_COLORS=['#ffc45a','#ef6d82','#70c3d4','#b3a0ef','#7dcc9a','#f0a66c','#72c1c1','#d5b674'];
+const DRIVER_COLORS=['#ff9c18','#ee3856','#227de2','#9752f5','#0ac68b','#ff602a','#0cc9dc','#ff71b2'];
 const kart=window.KomorebiKart;
 const state={ready:false,started:false,finished:false,last:0,frames:0,quality:'auto',displayMessage:'',messageUntil:0,engine:null,scene:null,frameHandle:0,mode:'drive',spectatorSeed:0,spectatorGrid:null,activeTicketId:null,watchCamera:'leader'};
 const fmt=(seconds)=>{
@@ -16,7 +16,11 @@ function failure(msg){
  $('startRace').disabled=true;console.error('Komorebi Grand Prix:',msg);
 }
 function controls(){
- const links={left:'left',right:'right',brake:'brake',drift:'drift'};
+ $('settings').addEventListener('click',()=>{
+  $('options').hidden=!$('options').hidden;
+  $('settings').setAttribute('aria-expanded',String(!$('options').hidden));
+ });
+ const links={accelerate:'accelerate',left:'left',right:'right',brake:'brake',drift:'drift'};
  for(const [id,name] of Object.entries(links)){
   const el=$(id);if(!el)continue;
   const up=()=>{kart?.setInput(name,false);el.classList.remove('pressed');};
@@ -31,12 +35,12 @@ function controls(){
  }
  $('item').addEventListener('click',()=>{
   if(!state.started)return;
-  if(kart.useItem())message('✨ アイテム発動！');
+  if(kart.useItem()){$('item').disabled=true;message(kart.getState().itemMessage);}
  });
  $('rescue').addEventListener('click',()=>{if(state.started)kart.rescue();});
  $('auto').addEventListener('click',()=>{
   if(!state.started)return;
-  kart.toggleAuto();$('auto').textContent=kart.getState().autoDrive?'🚗 オート加速 ON':'🚘 マニュアル加速';
+  $('accelerate').hidden=kart.toggleAuto();$('auto').textContent=kart.getState().autoDrive?'🚗 オート加速 ON':'🚘 マニュアル加速';
  });
  $('quality').addEventListener('click',()=>{
   const values=['auto','quality','performance'],labels={auto:'画質：自動',quality:'画質：高',performance:'画質：軽量'};
@@ -49,23 +53,27 @@ function controls(){
  window.addEventListener('keydown',e=>{
   if(e.code==='Escape'){window.location.href='./index.html';return;}
   if(e.code==='KeyR'&&state.finished){startRace();e.preventDefault();return;}
-  if(!state.started)return;
+  if(!state.started||state.mode==='spectate')return;
+  if(e.code==='KeyQ'||e.code==='KeyE'){
+   if(!e.repeat)$('item').click();
+   e.preventDefault();return;
+  }
   if(kart.keyInput(e.code,true))e.preventDefault();
  });
  window.addEventListener('keyup',e=>{
   if(state.started&&kart.keyInput(e.code,false))e.preventDefault();
  });
  window.addEventListener('blur',()=>{
-  ['left','right','brake','drift','accelerate'].forEach(x=>kart?.setInput(x,false));
+  for(const id of Object.keys(links)){kart.setInput(id,false);$(id).classList.remove('pressed');}
  });
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)state.last=0;
+  if(document.hidden){state.last=0;state.engine?.setLevel(0);}
  });
 }
 function message(text){
  const element=$('message');
  element.textContent=text;element.classList.add('visible');
- state.messageUntil=performance.now()+2300;
+ state.messageUntil=performance.now()+1150;
 }
 function startRace(options={}){
  if(!state.ready)return;
@@ -80,24 +88,37 @@ function startRace(options={}){
  $('resultPayout').hidden=true;
  $('restart').textContent=watching?'🎟️ 次の予想レース':'もう一度走る';
  $('auto').textContent='🚗 オート加速 ON';$('raceCall').textContent='🏁 3・2・1… START!';
- message(watching?'📺 AI8台のレースが始まります！':'🌊 群島グランプリへようこそ！');
+ $('options').hidden=true;$('settings').setAttribute('aria-expanded','false');
+ $('accelerate').hidden=true;
+ $('message').classList.remove('visible');
+ const info=kart.getState();
+ state.scene.update(info,state.last,1/60);state.scene.render();
+ updateUI(info,state.last);miniMap(info);
  if(!state.frameHandle)state.frameHandle=requestAnimationFrame(tick);
 }
 function updateUI(info,now){
  if(!info.player)return;
+ const count=info.countdown>0?String(Math.ceil(info.countdown)):info.elapsed<.75?'GO!':'';
+ $('count').hidden=!count;$('count').textContent=count;
  $('position').textContent=info.place+'位 / 8台';
  $('lap').textContent=Math.min(3,Math.max(1,info.lap))+' / 3 LAP';
  $('speed').textContent=Math.round((info.player.speed||0)*8)+' km/h';
  $('time').textContent=fmt(info.elapsed);
  $('item').textContent=info.item?({turbo:'⚡ ターボ',bubble:'🫧 バリア',seed:'🌰 木の実',gust:'🍃 追い風',star:'🌟 スター'}[info.item]||'🎁 アイテム'):'🎁 アイテム';
- $('item').disabled=!info.item;
+ $('item').disabled=!info.item||info.finished;
+ $('drift').dataset.level=info.driftLevel;
+ $('drift').style.setProperty('--charge',Math.min(100,info.player.drift/kart.DRIFT_LEVELS[1]*100)+'%');
+ $('drift').textContent=['ドリフト','離すと加速','大加速！'][info.driftLevel];
  if(state.mode==='spectate')$('raceCall').textContent='📺 AI GRAND PRIX 中継';
+ else if(info.countdown>0)$('raceCall').textContent='スタート準備';
+ else if(info.driftLevel)$('raceCall').textContent=info.driftLevel===2?'金の火花！':'青の火花！';
+ else if(info.player.drift>0)$('raceCall').textContent='ドリフト中';
  else if(info.star>0)$('raceCall').textContent='🌟 スター無敵！';
  else if(info.shield>0)$('raceCall').textContent='🫧 バリア展開中';
  else if(info.jumpTimer>0)$('raceCall').textContent='🪽 ジャンプ！';
  else if(info.player.boost>0)$('raceCall').textContent='⚡ ターボ加速！';
  else if(info.item)$('raceCall').textContent='🎁 アイテムを使おう！';
- else $('raceCall').textContent='🏁 FREEDOM GRAND PRIX';
+ else $('raceCall').textContent=info.lap===3?'FINAL LAP':'シーサイド GP';
  if(state.messageUntil<now)$('message').classList.remove('visible');
 }
 function miniMap(info){
@@ -127,13 +148,14 @@ function tick(now){
   state.frames++;
   if(state.frames%3===0)miniMap(data);
   if(state.mode==='spectate'&&state.frames%10===0)showLivePositions(data);
-  if(state.frames%4===0)updateUI(data,now);
+  if(state.frames%3===0||data.finished||data.elapsed<1||data.player.drift>0)updateUI(data,now);
   if(data.finished&&!state.finished){
    state.finished=true;
    if(state.mode==='spectate')finishSpectator(data);
    else $('finishResult').textContent=data.place+'位でゴール！ 走行タイム '+fmt(data.elapsed);
    $('finishScreen').hidden=false;
    state.engine?.setLevel(0);
+   cancelAnimationFrame(state.frameHandle);state.frameHandle=0;return;
   }
   if(state.frames%4===0)state.engine?.setLevel(Math.max(0,Math.min(1,(data.player?.speed||0)/24)));
  }catch(error){
@@ -263,16 +285,15 @@ async function init(){
  recoverInterrupted(localStorage);
  if(!kart)throw Error('従来レースのシミュレーションを読み込めません');
  $('loadMessage').textContent='専用3Dエンジンとコースを読み込み中…';
- const {createRaceView}=await import('./kart-next-scene.js?v=20261126-graphics2');
+ const {createRaceView}=await import('./kart-next-scene.js?v=20261217-kart');
  state.scene=await createRaceView(kart,$('raceCanvas'));
  // Pre-render the new world before the player presses start.
- const start=kart.at(3);
- state.scene.camera.position.set(start.x-4,6,start.z-9);
- state.scene.camera.lookAt(start.x,0,start.z);
- state.scene.render();state.ready=true;
+ kart.start({playerAtBack:true});
+ state.scene.showGrid(kart.getState());
+ kart.stop();state.ready=true;
  document.documentElement.dataset.kart3d='ready';
  $('startRace').disabled=false;$('watchRace').disabled=false;
- $('loadMessage').textContent='準備完了！ スタートを押すと音が出ます。';
+ $('loadMessage').textContent='自動加速 ON　・　スタートで音が出ます';
  controls();
  // Audio only begins inside a real user tap, never on page load.
  $('startRace').addEventListener('click',()=>{if(!state.engine)state.engine=createEngineSound();});

@@ -225,7 +225,8 @@
 .kart-race-actions{gap:5px;margin-top:0}
 .kart-race-actions button{font-size:clamp(10px,2.8vw,12px);min-height:31px;padding:5px 8px}
 .kart-touch-controls button{font-weight:900}
-#kartRescue{height:clamp(57px,16vw,82px)}
+#kartAccelerate{background:#9cedc4;color:#174e42}
+#kartAccelerate[hidden]{display:none}
 @media(max-width:390px){.kart-minimap{top:calc(env(safe-area-inset-top) + 126px);width:92px;height:92px;right:8px}.kart-race-actions button{padding:4px 6px;font-size:10px}}
 @media(orientation:landscape) and (max-height:460px){.kart-minimap{top:calc(env(safe-area-inset-top) + 7px);right:12px;width:90px;height:90px}.kart-hud-panel{padding:3px 6px}.kart-race-actions button{min-height:27px;padding:3px 6px}}
 

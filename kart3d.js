@@ -119,6 +119,10 @@ for(let i=0;i<STEPS;i++)points.push(spline(Math.floor(i/STEPS*WAYPOINTS.length),
 const cumulative=[0];for(let i=0;i<STEPS;i++){const a=points[i],b=points[(i+1)%STEPS];cumulative.push(cumulative[i]+Math.hypot(b.x-a.x,b.z-a.z));}
 const length=cumulative[STEPS],START=3;
 const ITEM_DISTANCES=[.085,.19,.31,.43,.56,.69,.81,.92].map(t=>t*length);
+// Signed lateral offsets are positive on the driver's right.
+const DASH_PADS=[.16,.39,.63,.87].map((t,i)=>({distance:t*length,lane:i%2?2.1:-2.1}));
+const DRIFT_LEVELS=[.45,.95];
+const driftLevel=charge=>charge>=DRIFT_LEVELS[1]?2:charge>=DRIFT_LEVELS[0]?1:0;
 const JUMP_DISTANCES=[.13,.48,.84].map(t=>t*length);
 function at(distance){
  const d=mod(distance,length);let lo=0,hi=STEPS-1;
@@ -187,10 +191,10 @@ function drawTrack(b){
     [ahead.x+nx*2.6,.78,ahead.z+nz*2.6],[ahead.x-nx*2.6,.78,ahead.z-nz*2.6],'#edb86a');
    b.box(p.x,.20,p.z,1.6,.035,.65,'#fff0bd');
   }
-  for(const frac of[.16,.39,.63,.87]){
-   const p=at(frac*length);
+  for(const {distance,lane} of DASH_PADS){
+   const p=at(distance);
    b.setTransform(p.x,0,p.z,p.yaw);
-   b.box(0,.145,0,3.5,.04,1.1,'#f7d271');
+   b.box(-lane,.145,0,2.9,.04,2.6,'#16ced3');
    b.clearTransform();
   }
   // Starting grid crosses the tangent, not the world's X axis.
@@ -294,11 +298,11 @@ function forecastGrid(seed=1){
 const controls={left:false,right:false,accelerate:false,brake:false,drift:false};
 const race={active:false,finished:false,elapsed:0,countdown:0,player:null,opponents:[],lastHud:0,placement:1,finishPlace:0,autoDrive:true,offTrackTime:0,rescueFlash:0,item:null,pickups:0,lastItemBox:null,shield:0,star:0,itemMessage:'',jumpTimer:0,lastJump:null,jumps:0,spectator:false,grid:[],finishTimes:[],finishOrder:[],seed:1};
 function spawn(offset,index){
- const distance=START-offset,p=at(distance),side=index%2===0?-.80:.80;
- return {x:p.x+Math.cos(p.yaw)*side,z:p.z-Math.sin(p.yaw)*side,yaw:p.yaw,speed:0,distance,drift:0,boost:0,place:index+1};
+ const distance=START-offset,p=at(distance),side=index%2===0?-1.35:1.35;
+ return {x:p.x+Math.cos(p.yaw)*side,z:p.z-Math.sin(p.yaw)*side,yaw:p.yaw,speed:0,distance,lane:-side,slide:0,drift:0,driftSide:0,boost:0,place:index+1};
 }
 function start(options={}){
- race.active=true;race.finished=false;race.elapsed=0;race.countdown=3.2;race.lastHud=0;race.placement=1;race.finishPlace=0;race.autoDrive=true;race.offTrackTime=0;race.rescueFlash=0;race.item=null;race.pickups=0;race.lastItemBox=null;race.shield=0;race.star=0;race.itemMessage='';race.jumpTimer=0;race.lastJump=null;race.jumps=0;
+ race.active=true;race.finished=false;race.elapsed=0;race.countdown=3;race.lastHud=0;race.placement=options.playerAtBack?8:1;race.finishPlace=0;race.autoDrive=true;race.offTrackTime=0;race.rescueFlash=0;race.item=null;race.pickups=0;race.lastItemBox=null;race.shield=0;race.star=0;race.itemMessage='';race.jumpTimer=0;race.lastJump=null;race.jumps=0;
  // The new renderer uses a rear grid start to keep competing karts in view;
  // the classic mode retains its original front grid by default.
  const backGrid=options.playerAtBack===true;
@@ -306,7 +310,7 @@ function start(options={}){
  race.seed=(Number(options.seed)>>>0)||1;race.grid=race.spectator?forecastGrid(race.seed):[];
  race.finishTimes=Array(8).fill(null);race.finishOrder=[];
  race.player=spawn(backGrid?3.5*AI_COUNT:0,0);
- race.opponents=Array.from({length:AI_COUNT},(_,i)=>({...spawn(backGrid?3.5*i:3.5*(i+1),i+1),targetSpeed:12.2+(i*13%5)*1.25,style:i,hitTimer:0}));
+ race.opponents=Array.from({length:AI_COUNT},(_,i)=>({...spawn(backGrid?3.5*i:3.5*(i+1),i+1),targetSpeed:[18.8,17,15.8,18.1,14.9,16.6,17.6][i],style:i,hitTimer:0}));
  if(race.spectator){
   race.player.targetSpeed=race.grid[0].speed;
   for(let i=0;i<AI_COUNT;i++)race.opponents[i].targetSpeed=race.grid[i+1].speed;
@@ -315,6 +319,7 @@ function start(options={}){
  const root=document.getElementById('app');root?.classList.add('kart-racing');
  const hud=document.getElementById('kartHud');if(hud)hud.hidden=false;
  const restart=document.getElementById('kartRestart');if(restart)restart.hidden=true;
+ const pedal=document.getElementById('kartAccelerate');if(pedal)pedal.hidden=true;
  const auto=document.getElementById('kartAutoToggle');if(auto)auto.textContent='🚗 オート加速 ON';
  updateHud(true);
  return true;
@@ -333,13 +338,13 @@ function keyInput(code,on){
  return false;
 }
 function useItem(){
- if(!race.active||race.finished||race.countdown>0||!race.item)return false;
+ if(!race.active||race.spectator||race.finished||race.countdown>0||!race.item)return false;
  const kind=race.item,p=race.player;
  race.item=null;
  race.itemMessage=ITEM_NAMES[kind]+' を使用！';
- if(kind==='turbo'){p.boost=Math.max(3,p.boost);p.speed=Math.max(17,p.speed);}
+ if(kind==='turbo'){p.boost=Math.max(1.8,p.boost);p.speed=Math.max(17,p.speed);}
  else if(kind==='bubble')race.shield=8;
- else if(kind==='star'){race.star=5;p.boost=Math.max(p.boost,4.5);}
+ else if(kind==='star'){race.star=2.6;p.boost=Math.max(p.boost,2.6);}
  else if(kind==='gust'){
   let hits=0;
   for(const ai of race.opponents){
@@ -372,14 +377,16 @@ function collectItem(p,offset){
  }
 }
 function rescue(){
- if(!race.active||!race.player||race.finished)return false;
+ if(!race.active||race.spectator||!race.player||race.finished)return false;
  const p=race.player,target=at(p.distance);
- p.x=target.x;p.z=target.z;p.yaw=target.yaw;p.speed=7;p.drift=0;p.boost=0;
+ p.x=target.x;p.z=target.z;p.yaw=target.yaw;p.speed=Math.min(p.speed,7);p.lane=p.slide=p.drift=p.driftSide=p.boost=0;
  race.offTrackTime=0;race.rescueFlash=2;
  updateHud(true);return true;
 }
 function toggleAuto(){
  race.autoDrive=!race.autoDrive;
+ const pedal=document.getElementById('kartAccelerate');if(pedal)pedal.hidden=race.autoDrive;
+ controls.accelerate=false;
  const button=document.getElementById('kartAutoToggle');
  if(button)button.textContent=race.autoDrive?'🚗 オート加速 ON':'🎮 手動加速';
  return race.autoDrive;
@@ -411,57 +418,62 @@ function step(dt){
   updateHud();return;
  }
  const p=race.player,acc=race.autoDrive||controls.accelerate,brake=controls.brake,steer=Number(controls.right)-Number(controls.left);
- const drifting=controls.drift&&Math.abs(steer)>.2&&p.speed>5;
- const oldDrift=p.drift;
- if(drifting)p.drift=Math.min(2,p.drift+dt);
- else if(oldDrift>.65){p.boost=1.65;p.speed=Math.max(p.speed,16);p.drift=0;}
- else p.drift=0;
- if(p.boost>0)p.boost=Math.max(0,p.boost-dt);
- p.speed=clamp(p.speed+(acc?12:-6)*dt-(brake?22*dt:0),0,race.star>0?25:p.boost>0?23:15.6);
- // With our rear-follow camera, positive yaw points to screen-LEFT.
- // Thus RIGHT steering must DECREASE yaw (opposite the old version).
- p.yaw-=steer*(.95+p.speed*.093)*(drifting?1.22:1)*dt;
- p.x+=Math.sin(p.yaw)*p.speed*dt;
- p.z+=Math.cos(p.yaw)*p.speed*dt;
- const road=roadNearest(p.x,p.z);
- // Mario Kart-style smart steering: help the driver remain on asphalt.
- const ahead=at(road.distance+Math.max(3,p.speed*.48));
- const desired=Math.atan2(ahead.x-p.x,ahead.z-p.z);
- const error=mod(desired-p.yaw+Math.PI,Math.PI*2)-Math.PI;
- const assist=clamp((road.offset-WIDTH*.40)/(WIDTH*.9),0,1);
- if(!steer&&race.autoDrive)p.yaw+=clamp(error,-dt*1.6,dt*1.6)*.65;
-  if(!drifting&&assist>0){
-  const pull=steer?assist*.50:assist*.95;
-  p.yaw+=clamp(error,-dt*2.7,dt*2.7)*pull;
+ // Drive in course coordinates. Holding a direction shifts the racing line
+ // instead of spinning the kart past the bend. The rail limits lateral travel.
+ const drifting=controls.drift&&steer!==0&&p.speed>5&&!brake&&race.jumpTimer<=0;
+ if(drifting){
+  if(steer!==p.driftSide)p.drift=0;
+  p.driftSide=steer;
+  p.drift=Math.min(1.2,p.drift+dt);
+ }else{
+  const level=driftLevel(p.drift);
+  if(level&&!brake&&(!controls.drift||!steer)){
+   p.boost=Math.max(p.boost,level===2?1.8:.95);
+   p.speed=Math.max(p.speed,level===2?21:18);
+  }
+  p.drift=p.driftSide=0;
  }
- if(road.offset>WIDTH-.45&&race.star<=0){
-  p.speed=Math.min(p.speed,road.offset>WIDTH+1.8?8.5:11.5);
+ p.boost=Math.max(0,p.boost-dt);
+ const top=race.star>0?25:p.boost>0?23:15.6;
+ p.speed=clamp(p.speed+((acc?12:-6)-(brake?27:0))*dt,0,top);
+ const turn=drifting?3.1:5.6;
+ const lateral=steer?steer*turn:-p.lane*1.55;
+ p.slide+=(lateral-p.slide)*(1-Math.exp(-dt*(drifting?6:10)));
+ const edge=WIDTH-.85;
+ p.lane=clamp(p.lane+p.slide*dt*Math.min(1,p.speed/8),-edge,edge);
+ if(Math.abs(p.lane)>=edge&&steer&&race.star<=0){
+  p.speed=Math.min(p.speed,10);
+  p.drift=0;
  }
- // Keep the lap counter tied to real FORWARD travel near the road.
- // A jump in closest segment or being stationary can no longer add laps.
- let difference=road.distance-mod(p.distance,length);
- if(difference>length/2)difference-=length;
- if(difference< -length/2)difference+=length;
- const aligned=Math.cos(p.yaw-at(road.distance).yaw);
- const maxMove=Math.max(.03,p.speed*dt*1.4+.03);
- if(road.offset<WIDTH+1.1&&aligned>.20&&Math.abs(difference)<5&&p.speed>.30){
-  p.distance+=clamp(difference,-maxMove,maxMove);
- }
- if(road.offset>WIDTH+1.8){race.offTrackTime+=dt;if(race.offTrackTime>1.10)rescue();}
- else race.offTrackTime=0;
+ const here=at(p.distance),ahead=at(p.distance+5);
+ const bend=Math.sin(here.yaw-ahead.yaw)/5;
+ const line=clamp(1+p.lane*bend,.9,1.1);
+ p.distance+=p.speed*dt*line;
+ const path=at(p.distance);
+ p.x=path.x-Math.cos(path.yaw)*p.lane;
+ p.z=path.z+Math.sin(path.yaw)*p.lane;
+ p.yaw=path.yaw-Math.atan2(p.slide,Math.max(10,p.speed))-(drifting?steer*.22:0);
+ const offset=Math.abs(p.lane);
  for(const ai of race.opponents){
   ai.hitTimer=Math.max(0,ai.hitTimer-dt);
-   ai.distance+=ai.targetSpeed*(ai.hitTimer>0?.49:1)*dt;
-  const path=at(ai.distance);
-  const lane=((ai.style%3)-1)*.85+.16*Math.sin(ai.distance*.08+ai.style);
-  ai.x=path.x+Math.cos(path.yaw)*lane;
-  ai.z=path.z-Math.sin(path.yaw)*lane;
-  ai.yaw=path.yaw;ai.speed=ai.targetSpeed*(ai.hitTimer>0?.49:1);
-  const dx=p.x-ai.x,dz=p.z-ai.z,d=Math.hypot(dx,dz);
-  if(d<1.04&&d>.001){if(race.shield<=0&&race.star<=0)p.speed*=.96;p.x+=dx/d*.10;p.z+=dz/d*.10;}
+  ai.speed=ai.targetSpeed*(ai.hitTimer>0?.49:1)*(1+.045*Math.sin(ai.distance*.07+ai.style));
+  ai.distance+=ai.speed*dt;
+  const pos=at(ai.distance);
+  const lane=(ai.style%3-1)*2.45+.38*Math.sin(ai.distance*.08+ai.style);
+  ai.lane+=(lane-ai.lane)*(1-Math.exp(-dt*2));
+  ai.x=pos.x-Math.cos(pos.yaw)*ai.lane;
+  ai.z=pos.z+Math.sin(pos.yaw)*ai.lane;
+  ai.yaw=pos.yaw;
+  // Deflect side by side, without pinning the player behind a slower kart.
+  const side=p.lane-ai.lane;
+  if(Math.abs(p.distance-ai.distance)<2.2&&Math.abs(side)<1.7&&race.jumpTimer<=0){
+   if(race.shield<=0&&race.star<=0&&p.boost<=0)p.speed*=Math.exp(-dt*.35);
+   const away=Math.abs(ai.lane)>1?-Math.sign(ai.lane):Math.sign(side)||1;
+   p.slide+=away*dt*18;
+  }
  }
- collectItem(p,road.offset);
-  if(road.offset<WIDTH*.70&&p.speed>5.5){
+ collectItem(p,offset);
+  if(offset<WIDTH*.70&&p.speed>5.5){
    const lap=Math.max(0,Math.floor((p.distance-START)/length)),where=mod(p.distance,length);
    for(let i=0;i<JUMP_DISTANCES.length;i++){
     const d=JUMP_DISTANCES[i],gap=Math.min(Math.abs(where-d),length-Math.abs(where-d)),key=lap+'-'+i;
@@ -471,7 +483,7 @@ function step(dt){
     }
    }
   }
-  if(road.offset<WIDTH*.8&&[.16,.39,.63,.87].some(t=>Math.abs(mod(p.distance,length)-t*length)<1.3))p.boost=Math.max(p.boost,.85);
+  if(DASH_PADS.some(pad=>Math.abs(mod(p.distance,length)-pad.distance)<1.3&&Math.abs(p.lane-pad.lane)<1.45))p.boost=Math.max(p.boost,1.15);
   race.placement=1+race.opponents.filter(ai=>ai.distance>p.distance).length;
  if(p.distance>=START+length*LAPS){
   race.finished=true;race.finishPlace=race.placement;
@@ -489,7 +501,7 @@ function updateHud(force=false){
   const itemBtn=document.getElementById('kartItem');
   if(itemBtn){itemBtn.textContent=race.item?ITEM_ICONS[race.item]+' '+ITEM_NAMES[race.item]:'🎁 アイテム';itemBtn.disabled=!race.item||race.countdown>0||race.finished;}
  const lap=Math.min(LAPS,Math.max(1,1+Math.floor((p.distance-START)/length)));
- if(label)label.textContent=race.finished?'🏁 GOAL！ '+race.finishPlace+'位 / 8台':race.countdown>0?'🏎️ '+Math.ceil(race.countdown)+'…':race.rescueFlash>0?'🔄 コースに復帰！':race.jumpTimer>0?'🪽 海風ジャンプ！':race.star>0?'🌟 スター無敵！':race.shield>0?'🫧 バリア展開中！':race.item?'🎁 '+ITEM_NAMES[race.item]+'を使おう':VENUES.some(v=>{const spot=venuePosition(v);return Math.hypot(p.x-spot.x,p.z-spot.z)<23})?'📣 観客席から大歓声！':p.boost>0?'⚡ ターボ加速！':p.drift>.7?'💨 ドリフトチャージ！':'🏎️ フリーダムカート';
+ if(label)label.textContent=race.finished?'🏁 GOAL！ '+race.finishPlace+'位 / 8台':race.countdown>0?'🏎️ '+Math.ceil(race.countdown)+'…':race.rescueFlash>0?'🔄 コースに復帰！':race.jumpTimer>0?'🪽 海風ジャンプ！':race.star>0?'🌟 スター無敵！':race.shield>0?'🫧 バリア展開中！':race.item?'🎁 '+ITEM_NAMES[race.item]+'を使おう':VENUES.some(v=>{const spot=venuePosition(v);return Math.hypot(p.x-spot.x,p.z-spot.z)<23})?'📣 観客席から大歓声！':p.boost>0?'⚡ ターボ加速！':driftLevel(p.drift)?'💨 ドリフトチャージ！':'🏎️ フリーダムカート';
  if(meta)meta.textContent='順位 '+race.placement+'/8 · '+lap+'/'+LAPS+'周 · '+Math.round(p.speed*9)+' km/h · '+timeString(race.elapsed);
  drawMiniMap();
 }
@@ -518,7 +530,7 @@ function drawDynamic(b,now=0){
  for(let i=0;i<race.opponents.length;i++){
   const ai=race.opponents[i];drawKart(b,ai.x,ai.z,ai.yaw,COLORS[i+1],false,false,i);
  }
- const p=race.player;drawKart(b,p.x,p.z,p.yaw,COLORS[0],true,p.drift>.7,0,{boost:p.boost,shield:race.shield,star:race.star,hop:race.jumpTimer>0?Math.sin(Math.PI*(1-race.jumpTimer))*1.2:0});
+ const p=race.player;drawKart(b,p.x,p.z,p.yaw,COLORS[0],true,driftLevel(p.drift)>0,0,{boost:p.boost,shield:race.shield,star:race.star,hop:race.jumpTimer>0?Math.sin(Math.PI*(1-race.jumpTimer))*1.2:0});
 }
  function camera(){
  if(!race.active||!race.player)return null;
@@ -526,7 +538,7 @@ function drawDynamic(b,now=0){
  return {eye:[p.x-si*5.6,3.3,p.z-co*5.6],center:[p.x+si*9,1.28,p.z+co*9],fov:63};
 }
 function bindControls(onQuit){
- const names={kartSteerLeft:'left',kartSteerRight:'right',kartBrake:'brake',kartDrift:'drift'};
+ const names={kartAccelerate:'accelerate',kartSteerLeft:'left',kartSteerRight:'right',kartBrake:'brake',kartDrift:'drift'};
  for(const [id,k] of Object.entries(names)){
   const btn=document.getElementById(id);if(!btn)continue;
   btn.addEventListener('pointerdown',e=>{if(!race.active)return;e.preventDefault();setInput(k,true);btn.classList.add('pressed');try{btn.setPointerCapture(e.pointerId)}catch{}});
@@ -540,5 +552,5 @@ function bindControls(onQuit){
  if(typeof window!=='undefined')window.addEventListener('blur',()=>Object.keys(controls).forEach(k=>controls[k]=false));
 }
 const places=[{id:'kartTrack',x:34,z:60,r:3.0,icon:'🏎️',name:'フリーダム群島グランプリ'}];
-window.KomorebiKart={CENTER,LAND,WIDTH,LAPS,length,COURSE_BOUNDS,ITEM_DISTANCES,JUMP_DISTANCES,ITEM_TYPES,SPONSORS,VENUES,venuePosition,forecastGrid,places,at,roadNearest,useItem,drawTerrain,drawBase,drawTrack,drawStatic,drawDynamic,start,stop,rescue,toggleAuto,setInput,active:()=>race.active,finished:()=>race.finished,camera,step,bindControls,keyInput,getState:()=>({active:race.active,finished:race.finished,spectator:race.spectator,grid:race.grid.map(x=>({...x})),finishOrder:[...race.finishOrder],item:race.item,pickups:race.pickups,shield:race.shield,star:race.star,jumpTimer:race.jumpTimer,jumps:race.jumps,lap:race.player?Math.min(LAPS,1+Math.floor((race.player.distance-START)/length)):0,autoDrive:race.autoDrive,offTrackTime:race.offTrackTime,place:race.placement,elapsed:race.elapsed,player:race.player&&{...race.player},opponents:race.opponents.map(a=>({...a}))})};
+window.KomorebiKart={CENTER,LAND,WIDTH,LAPS,length,COURSE_BOUNDS,START,DASH_PADS,DRIFT_LEVELS,ITEM_DISTANCES,JUMP_DISTANCES,ITEM_TYPES,SPONSORS,VENUES,venuePosition,forecastGrid,places,at,roadNearest,useItem,drawTerrain,drawBase,drawTrack,drawStatic,drawDynamic,start,stop,rescue,toggleAuto,setInput,active:()=>race.active,finished:()=>race.finished,camera,step,bindControls,keyInput,getState:()=>({active:race.active,countdown:race.countdown,driftLevel:driftLevel(race.player?.drift),itemMessage:race.itemMessage,lastItemIndex:race.lastItemBox===null?-1:Number(race.lastItemBox.split('-')[1]),finished:race.finished,spectator:race.spectator,grid:race.grid.map(x=>({...x})),finishOrder:[...race.finishOrder],item:race.item,pickups:race.pickups,shield:race.shield,star:race.star,jumpTimer:race.jumpTimer,jumps:race.jumps,lap:race.player?Math.max(1,Math.min(LAPS,1+Math.floor((race.player.distance-START)/length))):0,autoDrive:race.autoDrive,offTrackTime:race.offTrackTime,place:race.placement,elapsed:race.elapsed,player:race.player&&{...race.player},opponents:race.opponents.map(a=>({...a}))})};
 })();
