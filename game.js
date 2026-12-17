@@ -253,6 +253,9 @@ const randSeed=(seed)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const dist=(x,z,a,b)=>Math.hypot(x-a,z-b);
 const colorCache=new Map();
+// Outdoor units are shared with streets, doors and the car plant. Interiors
+// have their own dollhouse layout. Never scale the world origin or bridge deck.
+const WALK_SCALE=.68,NEIGHBOR_SCALE=.74;
 function color(hex){if(!colorCache.has(hex)){let n=parseInt(hex.replace('#',''),16);colorCache.set(hex,[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]);}return colorCache.get(hex)}
 function mulTint(c,f){return c.map(x=>clamp(x*f,0,1))}
 function addVec(a,b){return[a[0]+b[0],a[1]+b[1],a[2]+b[2]]}
@@ -293,7 +296,7 @@ class VertexStream{
 }
 class MeshBuilder{
  constructor(smoothLighting=false,stream=null){this.vertices=stream||[];this.stream=stream;if(stream)stream.length=0;this.transform=null;this.smoothLighting=smoothLighting;this.architectureDetail=false;this.detailFocus=null;this.characterDetail=false;this.actorLod=1}
- setTransform(x=0,y=0,z=0,yaw=0){this.transform={x,y,z,c:Math.cos(yaw),s:Math.sin(yaw)}}
+ setTransform(x=0,y=0,z=0,yaw=0,scale=1){this.transform={x,y,z,scale,c:Math.cos(yaw),s:Math.sin(yaw)}}
  clearTransform(){this.transform=null}
  // A local neck pivot keeps the hair, face paint and hat on the same rigid head.
  tiltHead(pitch,pivot){
@@ -303,7 +306,7 @@ class MeshBuilder{
   const t=this.transform;if(!t)return p;
   let [x,y,z]=p;
   if(t.sp){const dy=y-t.pivot;y=t.pivot+dy*t.cp-z*t.sp;z=dy*t.sp+z*t.cp}
-  return [x*t.c+z*t.s+t.x,y+t.y,-x*t.s+z*t.c+t.z];
+  return [(x*t.c+z*t.s)*t.scale+t.x,y*t.scale+t.y,(-x*t.s+z*t.c)*t.scale+t.z];
  }
  // Colour patches conform to the head ellipsoid. One fan per layer replaces
  // stacks of intersecting spheres that protruded when seen from the side.
@@ -362,7 +365,7 @@ class MeshBuilder{
   const slots=this.sphereSlots??=[];const grid=sphereGrid(lat,lon);
   this.stream?.reserve((lat-1)*lon*54);
   const c=tr?.c??1,s=tr?.s??0,tx=tr?.x??0,ty=tr?.y??0,tz=tr?.z??0;
-  const cp=tr?.cp??1,sp=tr?.sp??0,pivot=tr?.pivot??0;
+  const scale=tr?.scale??1,cp=tr?.cp??1,sp=tr?.sp??0,pivot=tr?.pivot??0;
   const width=lon+1;
   for(let j=0;j<=lat;j++)for(let i=0;i<=lon;i++){
    const u=grid[j][i],ux=u[0],uy=u[1],uz=u[2];
@@ -374,7 +377,7 @@ class MeshBuilder{
    // Rigid rotations preserve length, so normalize in model space.
    const inv=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1);
    const v=slots[j*width+i]??=new Array(9);
-   v[0]=hx*c+zTilt*s+tx;v[1]=pivot+hy*cp-hz*sp+ty;v[2]=-hx*s+zTilt*c+tz;
+   v[0]=(hx*c+zTilt*s)*scale+tx;v[1]=(pivot+hy*cp-hz*sp)*scale+ty;v[2]=(-hx*s+zTilt*c)*scale+tz;
    v[3]=(vx*c+normalZ*s)*inv;v[4]=(ny*cp-vz*sp)*inv;v[5]=(-vx*s+normalZ*c)*inv;
    v[6]=rgb[0];v[7]=rgb[1];v[8]=rgb[2];
   }
@@ -535,7 +538,7 @@ function updateMoko(now){
  mokoThing.x=mokoPose.x;mokoThing.z=mokoPose.z;
  if(speechAnchors.moko){
   speechAnchors.moko[0]=mokoPose.x;
-  speechAnchors.moko[1]=2.37+mokoPose.bob;
+  speechAnchors.moko[1]=(2.37+mokoPose.bob)*NEIGHBOR_SCALE;
   speechAnchors.moko[2]=mokoPose.z;
  }
 }
@@ -551,7 +554,7 @@ function findNearby(){if(!indoor.room){const station=SEA.nearestStation(state.x,
 const villageHouses=[[-6,-5,3.7,3,3.4],[6,-5,4.4,3,3.45]].map(([x,z,w,h,d],i)=>({
  x,z,w,d,spec:[x,z,w,h,d],building:[w/2+.35,h+.95,d/2+.45],shop:i===1
 }));
-function buildHouse(b,x,z,shop=false){const walls=shop?'#ffdcaa':'#fce5b9',roof=shop?'#237b81':'#d55137';const w=shop?4.4:3.7,d=shop?3.45:3.4;b.box(x,.98,z,w,1.88,d,walls);b.roof(x,1.91,z,w,d,1.64,roof);b.box(x,.74,z+d/2+.035,1.0,1.49,.095,shop?'#6b958b':'#a37b57');b.box(x,.8,z+d/2+.1,.68,.89,.12,shop?'#d0e8de':'#bd9b73');b.sphere(x+.31,1.07,z+d/2+.22,.07,.07,.07,'#f8d183');for(const xoff of[-w*.33,w*.33]){b.box(x+xoff,1.20,z+d/2+.075,.7,.68,.12,'#fffef2');b.box(x+xoff,1.20,z+d/2+.15,.48,.47,.06,'#8dc8d0');b.box(x+xoff,1.20,z+d/2+.188,.08,.48,.05,'#fffdf2')}
+function buildHouse(b,x,z,shop=false){const walls=shop?'#ffdcaa':'#fce5b9',roof=shop?'#237b81':'#d55137';const w=shop?4.4:3.7,d=shop?3.45:3.4;b.box(x,.98,z,w,1.88,d,walls);b.roof(x,1.91,z,w,d,1.64,roof);b.box(x,.89,z+d/2+.035,1.0,1.78,.095,shop?'#6b958b':'#a37b57');b.box(x,.8,z+d/2+.1,.68,.89,.12,shop?'#d0e8de':'#bd9b73');b.sphere(x+.31,1.07,z+d/2+.22,.07,.07,.07,'#f8d183');for(const xoff of[-w*.33,w*.33]){b.box(x+xoff,1.20,z+d/2+.075,.7,.68,.12,'#fffef2');b.box(x+xoff,1.20,z+d/2+.15,.48,.47,.06,'#8dc8d0');b.box(x+xoff,1.20,z+d/2+.188,.08,.48,.05,'#fffdf2')}
  if(shop){b.box(x,.18,z+d/2+1.0,4.9,.14,1.5,'#e6c693')} else {b.cylinder(x+1.15,3.2,z-.8,.25,1.3,8,'#d7baa0');b.box(x+1.15,3.8,z-.8,.58,.16,.58,'#bd8984')}
  if(b.architectureDetail){
   b.facadeDetails(x,z,w,d,1,1.20,1.7,.63);
@@ -563,7 +566,7 @@ function buildHouse(b,x,z,shop=false){const walls=shop?'#ffdcaa':'#fce5b9',roof=
    b.box(x+side*w*.33,1.20,z+d/2+.22,.48,.055,.035,'#fffdf2');
   }
   b.box(x,.27,z+d/2+.04,w,.17,.09,'#c9b69c');
-  b.box(x,1.57,z+d/2+.14,1.18,.16,.24,trim);
+  b.box(x,1.805,z+d/2+.14,1.18,.10,.24,trim);
  }
  for(let i=0;i<3;i++){b.box(x,0.10+((2-i)*.105),z+d/2+.35+i*.36,1.5,.15,.43,'#d2ae86')}
 }
@@ -658,7 +661,7 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  for(const c of track.chunks){c.first+=courseStart/9;c.course=true;}
  staticChunks=packed.chunks.concat(track.chunks,houses,crowns||[],fixtures||[]);
  return data;}
-function buildAvatar(b,x,z,yaw,bob=0,npc=false,floorY=0){
+function buildAvatar(b,x,z,yaw,bob=0,npc=false,floorY=0,scale=1){
  const gait=npc?0:(b.stride||0),time=b.faceTime||0,sec=time*.001;
  const talking=npc&&b.speaking,phase=npc?2.1:0;
  const near=!!b.detailFocus&&Math.hypot(x-b.detailFocus.x,z-b.detailFocus.z)<8;
@@ -677,7 +680,7 @@ function buildAvatar(b,x,z,yaw,bob=0,npc=false,floorY=0){
   const lon=r>=.45?(near?22:16):r>=.27?12:r>=.10?9:7;
   b.smoothSphere(x,y,z,rx,ry,rz,[-1-rgb[0],rgb[1],rgb[2]],lat,lon,0,roll);
  };
- b.setTransform(x,floorY,z,yaw);
+ b.setTransform(x,floorY,z,yaw,scale);
  const rise=bob+breath;
  for(const s of [-1,1]){
   const swing=.189*gait*s,foot=.095*Math.max(0,s*(b.stepLift||0));
@@ -731,7 +734,7 @@ function buildAvatar(b,x,z,yaw,bob=0,npc=false,floorY=0){
  ell(0,1.159+rise,.315,.066,.066,.04,npc?accent:trim);
  for(const height of [.875,.963])ell(0,height+rise,.3,.025,.025,.017,npc?accent:cream);
  ell(0,1.373+rise,0,.155,.165,.153,skin);
- b.setTransform(x,floorY+rise,z,yaw+.15*glance+.034*gait);
+ b.setTransform(x,floorY+rise*scale,z,yaw+.15*glance+.034*gait,scale);
  const nod=animated&&talking?.045*Math.sin(sec*7):0;
  b.tiltHead(b.watchingSky&&!npc?-.39:-.079+nod+.028*Math.abs(gait),1.37);
  ell(0,1.871,-.093,.555,.532,.474,hair);
@@ -806,10 +809,10 @@ function buildFishingGeometry(b,now){
   const d=Math.hypot(dx,dz)||1,fx=dx/d,fz=dz/d;
   // The bobber lands safely inside the pond; keep it in the original 3D scene.
   const tx=-7-fx*.78,tz=6-fz*.65;
-  const hand=[state.x+fx*.34,1.25,state.z+fz*.34];
+  const hand=[state.x+fx*.34*WALK_SCALE,1.25*WALK_SCALE,state.z+fz*.34*WALK_SCALE];
   const progress=fishing.stage==='cast'?clamp(age/900,0,1):1;
   const ease=1-Math.pow(1-progress,3);
-  const tip=[hand[0]+fx*(.5+1.12*ease),2.65+Math.sin(ease*Math.PI)*.64,hand[2]+fz*(.5+1.12*ease)];
+  const tip=[hand[0]+fx*(.5+1.12*ease),hand[1]+1.40+Math.sin(ease*Math.PI)*.64,hand[2]+fz*(.5+1.12*ease)];
   fishingSegment(b,hand,tip,.055,'#b98754');
   let bx=hand[0]+(tx-hand[0])*ease,bz=hand[2]+(tz-hand[2])*ease;
   let by=.19+(fishing.stage==='cast'?Math.sin(progress*Math.PI)*1.7:Math.sin(now*.008)*.035);
@@ -878,21 +881,21 @@ function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBui
  };
  const facing=(angle)=>angle+.32*Math.sin(dialogueYaw-angle)*dialogueBlend;
  const bounce=reducedMotion?0:.016+.012*Math.sin(now*.0025)+.062*Math.abs(b.stride);
- if(!railRide.active&&!KART.active())drawActor(state.x,state.z,2.5,true,()=>{
+ if(!railRide.active&&!KART.active())drawActor(state.x,state.z,2.65*WALK_SCALE,true,()=>{
   let yaw=b.speaking?facing(Math.atan2(1.9-state.x,.9-state.z)):playerFacing;
   if(sceneView?.watchingSky){
    const [x,z]=showOrigin();
    yaw=Math.atan2(x-state.x,z-3-state.z);
    b.watchingSky=true;
   }
-  buildAvatar(b,state.x,state.z,yaw,bounce,false,detailedBridge?WATER.deckHeight(state.x,state.z):0);
+  buildAvatar(b,state.x,state.z,yaw,bounce,false,detailedBridge?WATER.deckHeight(state.x,state.z):0,WALK_SCALE);
   b.watchingSky=false;
  });
- drawActor(1.9,.9,2.5,b.speaking,()=>buildAvatar(b,1.9,.9,b.speaking?facing(Math.atan2(state.x-1.9,state.z-.9)):Math.sin(b.faceTime*.00031)*.65,.014+.014*Math.sin(b.faceTime*.002),true));
+ drawActor(1.9,.9,2.5*WALK_SCALE,b.speaking,()=>buildAvatar(b,1.9,.9,b.speaking?facing(Math.atan2(state.x-1.9,state.z-.9)):Math.sin(b.faceTime*.00031)*.65,.014+.014*Math.sin(b.faceTime*.002),true,0,WALK_SCALE));
  // Rendering LOD only: resident paths and collision use the unchanged full simulation.
  b.smoothLighting=visualDetail;b.characterDetail=useEnhancedGraphics();
- if(mokoPose&&(speech.actor==='moko'||!sceneView?.blocksFace?.(mokoPose.x,mokoPose.z,2.2,.62,1.25)))drawActor(mokoPose.x,mokoPose.z,2.2,speech.actor==='moko',()=>MOKO.draw(b,mokoPose,speech.actor==='moko'?Math.atan2(state.x-mokoPose.x,state.z-mokoPose.z):null,now));
- window.KomorebiIslandLife?.drawDynamic(b,now,{lodFor:(x,z,h)=>{
+ if(mokoPose&&(speech.actor==='moko'||!sceneView?.blocksFace?.(mokoPose.x,mokoPose.z,2.2*NEIGHBOR_SCALE,.5,1.1)))drawActor(mokoPose.x,mokoPose.z,2.2*NEIGHBOR_SCALE,speech.actor==='moko',()=>MOKO.draw(b,mokoPose,speech.actor==='moko'?Math.atan2(state.x-mokoPose.x,state.z-mokoPose.z):null,now,NEIGHBOR_SCALE));
+ window.KomorebiIslandLife?.drawDynamic(b,now,{scale:NEIGHBOR_SCALE,lodFor:(x,z,h)=>{
   if(sceneView?.blocksFace?.(x,z,h,.57,1.08))return 0;
   const tier=lodFor(x,z,h);
   if(!tier||!sceneView)return tier;
@@ -912,7 +915,7 @@ function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBui
  if(state.houseLevel>=2){b.sphere(-8.15,.76,-5.2,.38,.45,.38,'#f7cba5',5,7);b.cylinder(-8.1,.24,-5.2,.23,.4,8,'#9e8667')}
  if(nearest&&!speech.actor){let t=now*.003;const x=nearest.x,z=nearest.z;let py=2.6+.15*Math.sin(t);b.sphere(x,py,z,.18,.23,.18,'#fff3a7',4,6);b.sphere(x,py,z,.09,.12,.09,'#ffe08d',4,6)}
  buildFishingGeometry(b,now);
- if(watering.active)window.KomorebiWatering?.draw(b,now,watering,state,farmPlots[watering.index]);
+ if(watering.active)window.KomorebiWatering?.draw(b,now,watering,state,farmPlots[watering.index],WALK_SCALE);
  REDEVELOPMENT.drawDynamic(b,now,state.redevelopmentProgress);
  SEA.drawDynamic(b,now,railRide.active?{active:true,progress:railRide.from==='home'?railRide.progress:1-railRide.progress}:null);
   if(includeRocket)SPACE.drawDynamic(b,now);
@@ -1006,7 +1009,7 @@ uniform float uDetail;uniform float uSurface;uniform float uSceneTime;uniform ve
 float grain(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*4375.0);}
 float fieldNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1.0,0.0)),f.x),mix(grain(i+vec2(0.0,1.0)),grain(i+vec2(1.0,1.0)),f.x),f.y);}
 float shadeBox(vec2 p,vec2 center,vec2 halfSize){return 1.0-smoothstep(0.03,0.95,length(max(abs(p-center)-halfSize,0.0)));}
-float shadeActor(vec2 p,vec2 center){vec2 d=(p-center+vec2(0.13,0.13))/vec2(0.62,0.42);return 1.0-smoothstep(0.10,1.0,length(d));}
+float shadeActor(vec2 p,vec2 center){vec2 d=(p-center+vec2(0.08,0.08))/vec2(0.43,0.30);return 1.0-smoothstep(0.10,1.0,length(d));}
 vec3 waterColor(vec2 p){
  float t=uSceneTime,fade=1.0-smoothstep(16.0,62.0,vDepth);
  float bend=sin(dot(p,vec2(.56,.72))+t*.7);
@@ -1071,7 +1074,7 @@ void main(){
     float shadow=max(shadeBox(p+sun,vec2(-6.,-5.),vec2(1.95,1.81)),shadeBox(p+sun,vec2(6.,-5.),vec2(2.30,1.80)));
     shadow=max(shadow,inside*max(map.g,texture2D(uGarden,uv+sun*.025).b));
     float feet=max(shadeActor(p,uActors.xy),shadeActor(p,uActors.zw));
-    vec2 offset=p+sun*.65;
+    vec2 offset=p+sun*.45;
     shadow=max(shadow,max(shadeActor(offset,uActors.xy),shadeActor(offset,uActors.zw))*.78);
     base*=1.0-vec3(.43,.31,.18)*max(feet,shadow*(1.0-.54*uGrassHaze.w));
    }
@@ -1205,21 +1208,21 @@ let playerFacing=.39,walkAmount=0,stepPhase=0,previous=0,npcGiftToday=false,gest
 const cameraPan={x:0,z:0};
 // Use the same world-space camera azimuth for BOTH the projected scene and the D-pad.
 // Camera drag changes cameraYaw, whereas the rotate buttons change state.angle.
-// A shorter walking boom keeps the avatar readable. Preserve both ends of
-// the pinch range and give the path ahead more space than the grass behind.
+// Back up and narrow the lens together to reduce the scale difference
+// between the foreground walker and the town. A pinch still allows portraits.
 function walkLens(aspect,zoom,pitch){
  const portrait=clamp((1.1-aspect)/.55,0,1);
- const scale=1+(zoom-1)*(zoom<1?.76:1.55);
- const radius=(10.2+.6*portrait)*scale;
+ const scale=1+(zoom-1)*(zoom<1?.98:1.40);
+ const radius=(11.9+.9*portrait)*scale;
  const sky=clamp(-pitch/.65,0,1);
  const orbit=clamp(.39+pitch*.74,0,1.48);
  const reach=radius*Math.cos(orbit);
- const eyeY=1.36+radius*Math.sin(orbit);
+ const eyeY=1.15+radius*Math.sin(orbit);
  // Reserve a shallow viewing angle for the first upward swipe. A second,
  // longer swipe can still deliberately frame the sky without the player.
  const look=clamp((-pitch-.32)/.35,0,1);
  const tilt=look*look*(3-2*look)*.16+Math.max(0,-pitch-.72)*1.75;
- return {reach,eyeY,aimY:1.48+reach*Math.tan(tilt),fov:46+sky*12};
+ return {reach,eyeY,aimY:1.22+reach*Math.tan(tilt),fov:42+sky*8};
 }
 function showLens(range,zoom,pitch){
  // Share one frame between the player's feet and the main burst at y=26.
@@ -1423,7 +1426,7 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
   if(tick-lastAutoSave>3){save();lastAutoSave=tick}
  }
  if(!paused&&!indoor.walkIn&&!railRide.active&&!rocketCameraActive&&!KART.active()&&!battleSession?.active&&!(sx||sy))movePlayer(0,0,now);
- stepPhase=(stepPhase+stride*3.5)%(2*Math.PI);
+ stepPhase=(stepPhase+stride*(indoor.room?3.5:4.45))%(2*Math.PI);
  walkAmount+=((stride>.001?1:0)-walkAmount)*(1-Math.exp(-18*dt));
  const fishingActive=fishing.stage!=='idle',roomActive=!!indoor.room;
  const airshowStatus=AIRSHOW?.phase(now);
@@ -1504,9 +1507,9 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  if(dialogueBlend>0){
   const mx=(state.x+1.9)*.5,mz=(state.z+.9)*.5;
   const separation=Math.hypot(state.x-1.9,state.z-.9);
-  const span=Math.max(5.5,(separation+1.81)/(.85*aspect));
-  const lookout=[mx+span*Math.sin(dialogueYaw),1.55+span*.21,mz+span*Math.cos(dialogueYaw)];
-  const aim=[mx,aspect<.7?1.4:1.18,mz];
+  const span=Math.max(4.8,(separation+1.35)/(.85*aspect));
+  const lookout=[mx+span*Math.sin(dialogueYaw),1.12+span*.21,mz+span*Math.cos(dialogueYaw)];
+  const aim=[mx,aspect<.7?1.05:.9,mz];
   for(let i=0;i<3;i++){
    eye[i]+=(lookout[i]-eye[i])*dialogueBlend;
    center[i]+=(aim[i]-center[i])*dialogueBlend;
@@ -1534,13 +1537,13 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  if(sceneView&&lens&&(groundShow||dialogueBlend>.1||cameraZoom<=1.06)){
   const subjects=[[state.x,state.z]];
   if(dialogueBlend>.1)subjects.push([1.9,.9]);
-  sceneView.blocksFace=(x,z,h,r,y)=>subjects.some(([px,pz])=>SCENE_OPT.blocksFace(eye,px,pz,x,z,h,r,y));
+  sceneView.blocksFace=(x,z,h,r,y)=>subjects.some(([px,pz])=>SCENE_OPT.blocksFace(eye,px,pz,x,z,h,r,y??1.76*WALK_SCALE));
   sceneView.hiddenLamps=NIGHT_LIGHTS?.homeLamps.map(([x,z])=>sceneView.blocksFace(x,z,2.54,.19));
  }
  if(sceneView&&(lens||fishingActive)){
   sceneView.watchingSky=groundShow;
   sceneView.hideCourse=state.currentIsland!=='commerce'&&state.x<29&&state.z<36;
-  const blocks=(x,z,h,r)=>SCENE_OPT.blocksFace(eye,state.x,state.z,x,z,h,r,1.19)||
+  const blocks=(x,z,h,r)=>SCENE_OPT.blocksFace(eye,state.x,state.z,x,z,h,r,1.19*WALK_SCALE)||
    (fishingActive&&SCENE_OPT.blocksFace(eye,-7,6,x,z,h,r+.62,.14));
   sceneView.blocksBuilding=c=>SCENE_OPT.blocksBuilding(eye,state.x,state.z,c);
   const hiddenHouses=villageHouses.map(sceneView.blocksBuilding);
@@ -1984,7 +1987,7 @@ function interact(){if(paused||battleSession?.active)return;if(indoor.room){inte
 // NPC speech follows the same camera projection as the 3D island (including Canvas2D fallback).
 const speech={actor:null,started:0};
 let dialogueBlend=0,dialogueYaw=0;
-const speechAnchors={clerk:[0,2.97,-3.24],mimi:[1.9,2.95,.9],moko:[mokoPose.x,2.37,mokoPose.z]};
+const speechAnchors={clerk:[0,2.97,-3.24],mimi:[1.9,2.95*WALK_SCALE,.9],moko:[mokoPose.x,2.37*NEIGHBOR_SCALE,mokoPose.z]};
 function showSpeech(actor,name,message){
  if(!speechAnchors[actor])return;
  if(speech.actor!==actor)speech.started=null;
@@ -2325,7 +2328,7 @@ function start(){try{initializeGL();bindControls();syncRealClock();updateHud();s
  if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='airshow'){
   AIRSHOW?.start(performance.now(),12*60,{preview:true,previewElapsed:5200});
  }
- requestAnimationFrame(render);window.__komorebiTest={getState:()=>JSON.parse(JSON.stringify(state)),walkBy:(dx,dz,now=performance.now())=>movePlayer(dx,dz,now),canWalkAt:(x,z,now=performance.now())=>canPlayerWalk(x,z,walkingObstacles(now)),getIslandBounds:()=>({grass:EXPANSION.grass,sand:EXPANSION.sand}),getRedevelopment:()=>({progress:state.redevelopmentProgress,stage:REDEVELOPMENT.stage(state.redevelopmentProgress),overview:overviewMode}),getSeaLine:()=>({island:state.currentIsland,rides:state.seaLineRides,riding:railRide.active,progress:railRide.progress,from:railRide.from,to:railRide.to,panorama:seaLineOverview}),boardTrain:beginSeaJourney,updateTrain:updateSeaRide,moveTo:(x,z)=>{state.x=x;state.z=z;nearest=findNearby();setContext()},interact,saveNow,openPanel,price,vertices:worldVerts,getFestival:()=>({active:festivalShow,pitch:cameraPitch,zoom:cameraZoom}),getAirshow:()=>AIRSHOW?.phase(performance.now()),startAirshow,getCameraMovement:(x,y)=>screenMoveVector(x,y,indoor.room?0:viewHeading()),getCameraHeading:()=>viewHeading(),exitOverviewForMovement:leaveOverviewForMovement,getSpaceport:()=>({bounds:SPACE.bounds,pad:SPACE.pad,phase:SPACE.phase(performance.now()),camera:rocketCameraActive,view:rocketCameraMode,origin:rocketViewOrigin&&{...rocketViewOrigin}}),getDistantRocketPose:(lift,aspect=.5,origin)=>distantRocketSpectatorPose(lift,aspect,origin),getLaunchAudio:()=>({available:!!LAUNCH_AUDIO,enabled:LAUNCH_AUDIO?.enabled?.()??false}),getKart:()=>KART.getState(),startKartRace,stopKartRace,getBattle:()=>battleSession?JSON.parse(JSON.stringify(battleSession)):null,startIslandBattle,finishIslandBattle,battleAction,tickBattleCinematic,getIndustry:()=>({factory:INDUSTRY.factory,ship:INDUSTRY.ship,overview:industrialOverview,metrics:INDUSTRY.metrics(performance.now())}),getRenderQuality:()=>renderQuality?.current?.(),getTouchCamera:()=>({yaw:cameraYaw,pitch:cameraPitch,zoom:cameraZoom,pan:{...cameraPan},active:gestures?.isActive?.()||false}),getRocketSpectatorPose:(lift,aspect=.5)=>rocketSpectatorPose(lift,aspect),launchRocket:beginRocketLaunch,getFishingStage:()=>fishing.stage,fishAction,stopFishing,getRoom:()=>indoor.room,enterRoom,leaveRoom,openRoomDialogue,closeRoomDialogue,getNear:()=>findNearby(),getMokoPose:()=>({...mokoPose}),updateMoko,getSpeechActor:()=>speech.actor,updateSpeechPosition,getClock:()=>({day:state.day,dateKey:state.realDateKey,minutes:state.timeMinutes,phase:DAYLIGHT.phaseOf(state.timeMinutes).id}),syncClock:syncRealClock,getWatering:()=>({active:watering.active,index:watering.index}),cropGrowth,plotActionLabel,previewWaterMesh:()=>{const b=new MeshBuilder();window.KomorebiWatering?.draw(b,performance.now()+500,watering,state,farmPlots[watering.index]);return b.toFloat()}};}catch(err){console.error(err);$('loadingBanner').hidden=true;$('errorMessage').hidden=false;$('errorMessage').textContent='⚠️ 3D表示を開始できませんでした。SafariでWeb公開したURLを開いてください。詳細: '+String(err.message||err)}}
+ requestAnimationFrame(render);window.__komorebiTest={getState:()=>JSON.parse(JSON.stringify(state)),walkBy:(dx,dz,now=performance.now())=>movePlayer(dx,dz,now),canWalkAt:(x,z,now=performance.now())=>canPlayerWalk(x,z,walkingObstacles(now)),getIslandBounds:()=>({grass:EXPANSION.grass,sand:EXPANSION.sand}),getRedevelopment:()=>({progress:state.redevelopmentProgress,stage:REDEVELOPMENT.stage(state.redevelopmentProgress),overview:overviewMode}),getSeaLine:()=>({island:state.currentIsland,rides:state.seaLineRides,riding:railRide.active,progress:railRide.progress,from:railRide.from,to:railRide.to,panorama:seaLineOverview}),boardTrain:beginSeaJourney,updateTrain:updateSeaRide,moveTo:(x,z)=>{state.x=x;state.z=z;nearest=findNearby();setContext()},interact,saveNow,openPanel,price,vertices:worldVerts,getFestival:()=>({active:festivalShow,pitch:cameraPitch,zoom:cameraZoom}),getAirshow:()=>AIRSHOW?.phase(performance.now()),startAirshow,getCameraMovement:(x,y)=>screenMoveVector(x,y,indoor.room?0:viewHeading()),getCameraHeading:()=>viewHeading(),exitOverviewForMovement:leaveOverviewForMovement,getSpaceport:()=>({bounds:SPACE.bounds,pad:SPACE.pad,phase:SPACE.phase(performance.now()),camera:rocketCameraActive,view:rocketCameraMode,origin:rocketViewOrigin&&{...rocketViewOrigin}}),getDistantRocketPose:(lift,aspect=.5,origin)=>distantRocketSpectatorPose(lift,aspect,origin),getLaunchAudio:()=>({available:!!LAUNCH_AUDIO,enabled:LAUNCH_AUDIO?.enabled?.()??false}),getKart:()=>KART.getState(),startKartRace,stopKartRace,getBattle:()=>battleSession?JSON.parse(JSON.stringify(battleSession)):null,startIslandBattle,finishIslandBattle,battleAction,tickBattleCinematic,getIndustry:()=>({factory:INDUSTRY.factory,ship:INDUSTRY.ship,overview:industrialOverview,metrics:INDUSTRY.metrics(performance.now())}),getRenderQuality:()=>renderQuality?.current?.(),getTouchCamera:()=>({yaw:cameraYaw,pitch:cameraPitch,zoom:cameraZoom,pan:{...cameraPan},active:gestures?.isActive?.()||false}),getRocketSpectatorPose:(lift,aspect=.5)=>rocketSpectatorPose(lift,aspect),launchRocket:beginRocketLaunch,getFishingStage:()=>fishing.stage,fishAction,stopFishing,getRoom:()=>indoor.room,enterRoom,leaveRoom,openRoomDialogue,closeRoomDialogue,getNear:()=>findNearby(),getMokoPose:()=>({...mokoPose}),updateMoko,getSpeechActor:()=>speech.actor,updateSpeechPosition,getClock:()=>({day:state.day,dateKey:state.realDateKey,minutes:state.timeMinutes,phase:DAYLIGHT.phaseOf(state.timeMinutes).id}),syncClock:syncRealClock,getWatering:()=>({active:watering.active,index:watering.index}),cropGrowth,plotActionLabel,previewWaterMesh:()=>{const b=new MeshBuilder();window.KomorebiWatering?.draw(b,performance.now()+500,watering,state,farmPlots[watering.index],WALK_SCALE);return b.toFloat()}};}catch(err){console.error(err);$('loadingBanner').hidden=true;$('errorMessage').hidden=false;$('errorMessage').textContent='⚠️ 3D表示を開始できませんでした。SafariでWeb公開したURLを開いてください。詳細: '+String(err.message||err)}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 

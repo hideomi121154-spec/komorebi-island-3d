@@ -19,7 +19,7 @@ const SPONSORS=[
  {code:'SUN',name:'サンベーカリー',color:'#d8a267',accent:'#fff0bb'}
 ];
 const VENUES=[
- {fraction:.02,side:1,brand:0},{fraction:.20,side:1,brand:1},
+ {fraction:.02,side:1,brand:0,boardFraction:.027,boardGap:5.3},{fraction:.20,side:1,brand:1},
  {fraction:.38,side:-1,brand:2},{fraction:.56,side:-1,brand:3},
  {fraction:.75,side:1,brand:4},{fraction:.92,side:1,brand:0}
 ];
@@ -71,8 +71,10 @@ function drawGrandstand(b,v,index){
  for(let i=0;i<5;i++)b.box(-p.side*4.03,1.60,-8+i*4,.24,1.6,1.3,sponsor.accent);
  b.clearTransform();
  // Trackside advertisement faces the driving direction.
- const road=at(v.fraction*length),nx=Math.cos(road.yaw),nz=-Math.sin(road.yaw);
- b.setTransform(road.x-nx*v.side*(WIDTH+7),0,road.z-nz*v.side*(WIDTH+7),road.yaw);
+ // Keep the first billboard clear of the industrial yard walkway.
+ const offset=v.side*(WIDTH+(v.boardGap??7));
+ const road=at((v.boardFraction??v.fraction)*length),nx=Math.cos(road.yaw),nz=-Math.sin(road.yaw);
+ b.setTransform(road.x-nx*offset,0,road.z-nz*offset,road.yaw);
  b.box(0,2.13,0,6.8,3.2,.30,sponsor.color);
  b.box(0,3.82,0,7.1,.23,.38,sponsor.accent);
  sponsorText(b,sponsor.code,1.72,-.23,'#fff8de',.30);

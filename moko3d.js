@@ -41,10 +41,10 @@ function talk(phase='day',gift=false,conversation=0){
  const line=conversation>0?extraDialogue[(conversation-1)%extraDialogue.length]:(dialogue[phase]||dialogue.day);
  return line+(gift?' はい、木の実をひとつどうぞ！':'');
 }
-function draw(b,pose,lookToward=null,now=0){
+function draw(b,pose,lookToward=null,now=0,scale=1){
  if(!pose)return;
  const facing=lookToward==null?pose.yaw:lookToward;
- b.setTransform(pose.x,pose.bob,pose.z,facing);
+ b.setTransform(pose.x,pose.bob*scale,pose.z,facing,scale);
  // Tiny boots under a light, rounded body. A single leaf sprout is Moko's signature.
  for(const side of[-1,1]){
   const leg=pose.moving?Math.sin(now*.012+side*1.7)*.075:0;

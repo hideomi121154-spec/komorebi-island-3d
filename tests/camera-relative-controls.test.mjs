@@ -139,17 +139,19 @@ function screenY({eyeY,reach,aimY,fov},height,range=0){
  return .5-.5*Math.tan(offset)/Math.tan(fov*Math.PI/360);
 }
 test('walk framing keeps the hat and feet visible above the controls on the first sky tilt',()=>{
+ const hat=2.6*Number(game.match(/const WALK_SCALE=([.0-9]+)/)[1]);
  for(const aspect of [390/844,3/4,1,844/390]){
   const normal=walkLens(aspect,1,0);
-  const height=screenY(normal,0)-screenY(normal,2.6);
-  assert.ok(height>.24&&height<.32);
+  const height=screenY(normal,0)-screenY(normal,hat);
+  assert.ok(height>.15&&height<.20);
   assert.ok(screenY(normal,0)>.6&&screenY(normal,0)<.69);
   for(const pitch of [-.63,-.67]){
    const sky=walkLens(aspect,1,pitch);
-   assert.ok(screenY(sky,0)<.805&&screenY(sky,2.6)>.1);
+   assert.ok(screenY(sky,0)-screenY(sky,hat)>.14);
+   assert.ok(screenY(sky,0)<.805&&screenY(sky,hat)>.1);
   }
   const near=walkLens(aspect,.34,0),far=walkLens(aspect,3.1,0);
-  assert.ok(screenY(near,0)<1&&screenY(near,2.6)>0);
+  assert.ok(screenY(near,0)<1&&screenY(near,hat)>0);
   assert.ok(far.reach>35&&near.reach<normal.reach);
  }
 });

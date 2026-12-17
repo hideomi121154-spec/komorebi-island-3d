@@ -90,3 +90,26 @@ test('game and UI connect factory camera, travel buttons, map and preserve old s
  assert.match(map,/\[21,27,'🏭'\]/);
  assert.match(map,/\[69,29\.5,'🚢'\]/);
 });
+
+test('parked and moving cars share a full size roof and keep space along the route',()=>{
+ const w=setup(),I=w.KomorebiIndustry;
+ const {b}=builder(),roofs=[];
+ let active=false;
+ b.setTransform=()=>{active=true;roofs.push(0)};
+ b.clearTransform=()=>{active=false};
+ b.box=(x,y,z,width,height)=>{
+  if(active)roofs[roofs.length-1]=Math.max(roofs.at(-1),y+height/2);
+ };
+ w.KomorebiExpansion.objects(b);
+ assert.equal(roofs.length,7);
+ I.drawDynamic(b,0);
+ assert.equal(roofs.length,16);
+ assert.ok(roofs.every(h=>h>1.25&&h<1.4&&h===roofs[0]));
+ for(let t=0;t<I.metrics(0).cycleMs;t+=500){
+  const {b,stats}=builder();
+  I.drawDynamic(b,t);
+  for(const [i,a] of stats.cars.entries())for(const c of stats.cars.slice(i+1)){
+   assert.ok(Math.hypot(a.x-c.x,a.z-c.z)>3.35,'cars must clear each other at bends and on the ramp');
+  }
+ }
+});
