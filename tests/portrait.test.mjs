@@ -8,11 +8,11 @@ const w={};
 for(const file of ['scene-optimization.js','night-lighting.js','island-life3d.js'])
  new Function('window',src(file))(w);
 const scene=w.KomorebiSceneOptimization,lamps=w.KomorebiNightLights,life=w.KomorebiIslandLife;
-const {MeshBuilder,buildAvatar}=new Function(
+const {MeshBuilder,buildAvatar,WALK_SCALE}=new Function(
  'const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),state={outfit:0};'+
  game.slice(game.indexOf('const colorCache='),game.indexOf('// Legacy tree location'))+
  game.slice(game.indexOf('function buildAvatar('),game.indexOf('function fishingSegment('))+
- 'return {MeshBuilder,buildAvatar};')();
+ 'return {MeshBuilder,buildAvatar,WALK_SCALE};')();
 
 test('portrait, blink and greeting remain finite with a rotated neck and a stable foot plane',()=>{
  for(const npc of [false,true])for(const t of [0,1760,2980,3270,6050]){
@@ -88,4 +88,28 @@ test('turning around in front of a doorway hides the obstructing house and all t
   assert.equal(scene.blocksBuilding([x,5.5,7.6],x,-2.4,house),false);
   assert.equal(sources.filter(s=>s.group===lamps.homeLamps.length+i).length,3);
  }
+});
+
+test('outdoor scale preserves the raised foot plane, face details and normals',()=>{
+ const origin=[4,.83,-3];
+ function model(scale){
+  const b=new MeshBuilder(true);
+  b.detailFocus={x:4,z:-3};b.faceTime=1500;
+  buildAvatar(b,4,-3,.68,.012,false,origin[1],scale);
+  return b.toFloat();
+ }
+ const room=model(),walk=model(WALK_SCALE);
+ assert.equal(room.length,walk.length);
+ let bottom=Infinity,top=-Infinity;
+ for(let i=0;i<walk.length;i+=9){
+  const y=walk[i+1]-origin[1];
+  bottom=Math.min(bottom,y);top=Math.max(top,y);
+  for(let k=0;k<3;k++){
+   const expected=(room[i+k]-origin[k])*WALK_SCALE+origin[k];
+   assert.ok(Math.abs(walk[i+k]-expected)<1e-6);
+   assert.equal(walk[i+3+k],room[i+3+k]);
+  }
+ }
+ assert.ok(Math.abs(bottom)<.035);
+ assert.ok(top>1.68&&top<1.80);
 });

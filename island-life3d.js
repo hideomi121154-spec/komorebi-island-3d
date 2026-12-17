@@ -46,7 +46,7 @@ function person(b,a,t,still,motion){
  for(const side of [-1,1])orb(side*.118,1.194+breath,.181,.149,.077,.086,cream,side*.39);
  orb(0,1.106+breath,.267,.055,.055,.04,shade);
  // Rotate the entire head locally, never the resident's route or collision disc.
- b.setTransform(parent.x,parent.y+breath,parent.z,motion.yaw+.35*look);
+ b.setTransform(parent.x,parent.y+breath*parent.scale,parent.z,motion.yaw+.35*look,parent.scale);
  b.tiltHead(-.066+.055*motion.idle*Math.sin(tick*2),1.25);
  orb(0,1.695,-.097,.474,.47,.383,a.hair);
  orb(0,1.621,.073,.452,.431,.384,skin);
@@ -186,15 +186,16 @@ function pose(a,now,motion=null){
  return {x,z,yaw,t:now*.001+phases[index],walking};
 }
 function drawDynamic(b,now,options={}){
+ const scale=options.scale??1;
  for(const a of residents){
   const motion=a.kind==='person'?{}:null;
   const p=pose(a,now,motion),bob=options.reducedMotion?0:motion?.034*Math.abs(motion.stride):p.walking?Math.abs(Math.sin(p.t*6))*(a.kind==='monster'?.12:.045):a.kind==='monster'?.035*Math.sin(p.t*2):0;
-  const tier=options.lodFor?.(p.x,p.z,a.kind==='person'?2.3:2.1)||0;
+  const tier=options.lodFor?.(p.x,p.z,scale*(a.kind==='person'?2.3:2.1))||0;
   if(options.lodFor&&tier<=0)continue;
   const previousLod=b.actorLod;
   if(options.lodFor)b.actorLod=tier;
   ground(b,p.x,p.z);
-  b.setTransform(p.x,bob,p.z,motion?.yaw??p.yaw);
+  b.setTransform(p.x,bob*scale,p.z,motion?.yaw??p.yaw,scale);
   if(a.kind==='person')person(b,a,p.t,options.reducedMotion,motion);
   else if(a.kind==='monster')monster(b,a,p.t);
   else if(a.variant==='panda')panda(b,p.t);

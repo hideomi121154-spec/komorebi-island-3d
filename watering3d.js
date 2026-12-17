@@ -2,7 +2,7 @@
    The main game owns watering state. Draw only; never mutate save data. */
 (() => {
 'use strict';
-function draw(b,now,activity,player,plot){
+function draw(b,now,activity,player,plot,scale=1){
  if(!activity.active||!plot)return;
  const elapsed=Math.max(0,now-activity.startedAt);
  const phase=Math.min(1,elapsed/activity.duration);
@@ -10,7 +10,7 @@ function draw(b,now,activity,player,plot){
  const dx=plot.x-player.x,dz=plot.z-player.z,len=Math.hypot(dx,dz)||1;
  const fx=dx/len,fz=dz/len,rightX=fz,rightZ=-fx;
  // A can is held at the avatar's side and tilts forward as water starts.
- b.setTransform(player.x,0,player.z,Math.atan2(fx,fz));
+ b.setTransform(player.x,0,player.z,Math.atan2(fx,fz),scale);
  const cy=1.20-.20*pour,cz=.20+.13*pour;
  b.cylinder(.48,cy,cz,.25,.37,9,'#5ba89b');
  b.sphere(.48,cy-.15,cz,.24,.11,.23,'#428d81',5,8);
@@ -22,9 +22,9 @@ function draw(b,now,activity,player,plot){
  b.sphere(.48,cy-.07,cz+.71,.16,.075,.16,'#489988',5,7);
  b.clearTransform();
  if(phase<.14||phase>.95)return;
- const sx=player.x+rightX*.48+fx*(cz+.71);
- const sz=player.z+rightZ*.48+fz*(cz+.71);
- const sy=cy-.12;
+ const sx=player.x+scale*(rightX*.48+fx*(cz+.71));
+ const sz=player.z+scale*(rightZ*.48+fz*(cz+.71));
+ const sy=scale*(cy-.12);
  // Separate flowing droplets follow a curved path from spout to the raised bed.
  for(let i=0;i<28;i++){
   const t=((elapsed*.0017+i*.073)%1);

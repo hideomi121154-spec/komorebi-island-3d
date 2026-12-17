@@ -12,13 +12,20 @@ const places=[
  {id:'industrialPort',x:45.4,z:23.2,r:3.7,icon:'🚢',name:'完成車輸出港'}
 ];
 const route=[
- {x:28.7,y:.31,z:26.0},{x:34,y:.31,z:26},
- {x:40,y:.31,z:26.6},{x:45.5,y:.31,z:29.5},
- {x:49.5,y:.31,z:29.5},{x:54.8,y:1.20,z:29.5},
+ {x:28.7,y:.26,z:26.0},{x:34,y:.14,z:26},
+ {x:40,y:.14,z:26.6},{x:45.5,y:.18,z:29.5},
+ {x:49.5,y:.27,z:29.5},{x:54.8,y:1.20,z:29.5},
  {x:60.5,y:1.20,z:29.5},{x:63,y:1.20,z:29.5}
 ];
 const colors=['#f3f1e8','#d9e2e7','#485c68','#dc7967','#6d9cca','#efdfbd','#94b7aa','#ece6d9'];
 const PERIOD=56000,STEP=5900;
+// A 3.26 × 1.68 compact car fits each bay and the 3.5-wide loading ramp.
+const parking=Array.from({length:8},(_,i)=>({x:30.55+(i%4)*2.4,z:32.8+Math.floor(i/4)*3.95}));
+const lengths=[0];
+for(let i=1;i<route.length;i++){
+ const a=route[i-1],b=route[i];
+ lengths.push(lengths[i-1]+Math.hypot(b.x-a.x,b.z-a.z));
+}
 const oldWalk=E.canWalk;
 const inside=(x,z,b,pad=0)=>Math.abs(x-b.x)<b.w/2+pad&&Math.abs(z-b.z)<b.d/2+pad;
 E.canWalk=(x,z)=>{
@@ -59,10 +66,9 @@ E.ground=b=>{
  strip(b,45.5,29.5,50,29.5,3.2,'#7f969e');
  for(let i=0;i<8;i++)b.box(31+i*1.95,.163,26.2+i*.04,.65,.015,.075,'#e8d9ab');
  // Vehicle waiting lanes, spaces and a marked route up the quay.
- for(let i=0;i<4;i++)for(let j=0;j<4;j++){
-  const x=31.3+j*2.55,z=32.5+i*1.8;
-  b.box(x,.153,z+0.67,2.0,.015,.06,'#eef0e5');
-  b.box(x-1.03,.155,z, .055,.015,1.3,'#eef0e5');
+ for(const {x,z} of parking){
+  b.box(x,.153,z+1.83,2.20,.015,.06,'#eef0e5');
+  for(const side of [-1,1])b.box(x+side*1.1,.155,z,.055,.015,3.66,'#eef0e5');
  }
  for(let i=0;i<8;i++)b.box(43.5+i*1.55,.185,22,.50,.015,.12,i%2?'#f7b45f':'#f8e7ac');
  for(let i=0;i<7;i++){
@@ -125,8 +131,8 @@ function drawConstruction(b){
 function drawYard(b){
  // Parked finished cars as in the reference image.
  for(let i=0;i<7;i++){
-  const x=31.0+(i%4)*2.35,z=34+Math.floor(i/4)*2.35;
-  vehicle(b,x,.20,z,0,colors[(i+2)%colors.length],.72);
+  const {x,z}=parking[i];
+  vehicle(b,x,.14,z,Math.PI,colors[(i+2)%colors.length]);
  }
  for(let i=0;i<5;i++){
   const x=30.1+i*3.6;
@@ -152,21 +158,22 @@ function drawYard(b){
   b.box(x,5.01,z,.85,.23,.44,'#fff1c6');
  }
 }
-function vehicle(b,x,y,z,yaw,col,scale=1){
+function vehicle(b,x,y,z,yaw,col){
  b.setTransform(x,y,z,yaw);
- const p=(v)=>v*scale;
- b.box(0,p(.26),0,p(1.24),p(.34),p(2.22),col);
- b.box(0,p(.61),p(-.15),p(1.05),p(.39),p(1.23),col);
- for(const zz of[-.71,.75])for(const xx of[-.62,.62])
-  b.box(p(xx),p(.13),p(zz),p(.23),p(.25),p(.48),'#3c4851');
- b.box(0,p(.60),p(.52),p(.93),p(.26),p(.035),'#b7d8e0');
- b.box(0,p(.60),p(-.77),p(.92),p(.24),p(.035),'#a7c8d6');
- b.box(p(.55),p(.55),p(-.18),p(.04),p(.25),p(.80),'#bedce4');
- b.box(p(-.55),p(.55),p(-.18),p(.04),p(.25),p(.80),'#bedce4');
- for(const xx of[-.43,.43]){
-  b.box(p(xx),p(.25),p(1.12),p(.18),p(.11),p(.04),'#f7e0b1');
-  b.box(p(xx),p(.26),p(-1.12),p(.18),p(.11),p(.04),'#d7786a');
+ b.box(0,.53,0,1.55,.56,3.18,col);
+ b.box(0,.99,-.15,1.36,.44,1.89,'#65859b');
+ b.box(0,1.235,-.15,1.40,.12,1.94,col);
+ for(const side of [-1,1]){
+  b.box(side*.686,.99,-.12,.06,.43,.098,col);
+  b.box(side*.55,.59,1.6,.33,.18,.06,'#fff5c8');
+  b.box(side*.55,.58,-1.6,.34,.18,.06,'#d94636');
+  for(const axle of [-1.04,1.04]){
+   b.sphere(side*.714,.29,axle,.126,.29,.29,'#273442',4,8);
+   b.sphere(side*.832,.29,axle,.022,.148,.148,'#c3cfd3',4,6);
+  }
  }
+ b.box(0,.445,1.6,.61,.15,.06,'#394452');
+ b.box(0,.485,-1.6,.38,.15,.06,'#fff8de');
  b.clearTransform();
 }
 function drawShip(b){
@@ -207,8 +214,11 @@ function drawShip(b){
 const oldObjects=E.objects;
 E.objects=b=>{oldObjects(b);drawFactory(b);drawConstruction(b);drawYard(b);drawShip(b);};
 function interpolateRoute(progress){
- const t=Math.max(0,Math.min(.99999,progress))*(route.length-1),i=Math.floor(t);
- const a=route[i],end=route[Math.min(route.length-1,i+1)],fraction=t-i;
+ // Use distance, so cars keep their clearance through short segments.
+ const distance=Math.max(0,Math.min(1,progress))*lengths[lengths.length-1];
+ let i=0;
+ while(i<route.length-2&&distance>lengths[i+1])i++;
+ const a=route[i],end=route[i+1],fraction=(distance-lengths[i])/(lengths[i+1]-lengths[i]);
  const lerp=(a,b)=>a+(b-a)*fraction;
  return {x:lerp(a.x,end.x),y:lerp(a.y,end.y),z:lerp(a.z,end.z),
   yaw:Math.atan2(end.x-a.x,end.z-a.z)};
@@ -224,7 +234,7 @@ function drawDynamic(b,now){
   const phase=((t+i*STEP)%PERIOD)/PERIOD;
   if(phase>.96)continue;
   const p=interpolateRoute(phase/.96);
-  vehicle(b,p.x,p.y,p.z,p.yaw,colors[i%colors.length],.79);
+  vehicle(b,p.x,p.y,p.z,p.yaw,colors[i%colors.length]);
  }
  // Tiny animated dock-worker signaling to the incoming convoy.
  const a=Math.sin(now*.003)*.30;
