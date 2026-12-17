@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#145854">
   <meta name="description" content="FREEDOM ISLAND — 島で歩く、集める、育てる。オリジナルの小さな生活ゲーム。">
   <title>FREEDOM ISLAND | 自由に生きる、もうひとつの世界。</title>
-  <link rel="stylesheet" href="styles.css?v=20261215-camera">
+  <link rel="stylesheet" href="styles.css?v=20261217-kart">
 </head>
 <body>
 <div id="app">
@@ -46,11 +46,11 @@
   <div id="spaceHud" class="space-launch-hud" role="status" aria-live="polite" hidden></div>
   <div id="trainHud" class="sea-train-hud" hidden><span id="trainHudText">🚆 フリーダムシーラインで移動中…</span><span class="sea-train-progress" aria-hidden="true"><span></span></span></div>
   <div id="kartHud" class="kart-hud" hidden aria-label="フリーダム群島グランプリのレース画面">
-    <div class="kart-hud-panel"><strong id="kartStatus">🏁 フリーダム群島グランプリ</strong><span id="kartRaceMeta">順位 1/8 · 1/3周 · 0 km/h · 00:00</span><div id="kartSponsors" class="kart-sponsor-strip" aria-label="フリーダムグランプリのスポンサー">🏁 PRESENTED BY <b>KOMO MOTOR</b> <span>✦</span> <b>MINT ENERGY</b> <span>✦</span> <b>NOVA TECH</b></div><div class="kart-race-actions"><button id="kartAutoToggle" type="button">🚗 オート加速 ON</button><button id="kartRestart" type="button" hidden>🔁 もう一度</button><button id="kartQuit" type="button">🏝️ 島へ戻る</button></div></div>
+    <div class="kart-hud-panel"><strong id="kartStatus">🏁 フリーダム群島グランプリ</strong><span id="kartRaceMeta">順位 1/8 · 1/3周 · 0 km/h · 00:00</span><div id="kartSponsors" class="kart-sponsor-strip" aria-label="フリーダムグランプリのスポンサー">🏁 PRESENTED BY <b>KOMO MOTOR</b> <span>✦</span> <b>MINT ENERGY</b> <span>✦</span> <b>NOVA TECH</b></div><div class="kart-race-actions"><button id="kartAutoToggle" type="button">🚗 オート加速 ON</button><button id="kartRescue" type="button" aria-label="コースに戻る">↩ 復帰</button><button id="kartRestart" type="button" hidden>🔁 もう一度</button><button id="kartQuit" type="button">🏝️ 島へ戻る</button></div></div>
     <canvas id="kartMiniMap" class="kart-minimap" width="150" height="150" aria-label="コースとカートの現在位置"></canvas>
     <div class="kart-touch-controls" aria-label="カート操作">
       <div class="kart-steering"><button id="kartSteerLeft" type="button" aria-label="左にハンドル">◀</button><button id="kartSteerRight" type="button" aria-label="右にハンドル">▶</button></div>
-      <div class="kart-pedals"><button id="kartBrake" type="button" aria-label="ブレーキ">減速</button><button id="kartDrift" type="button" aria-label="ドリフト">💨 ドリフト</button><button id="kartItem" type="button" aria-label="獲得したアイテムを使う" disabled>🎁 アイテム</button><button id="kartRescue" type="button" aria-label="コースに戻る">↩ 復帰</button></div>
+      <div class="kart-pedals"><button id="kartAccelerate" type="button" hidden>加速</button><button id="kartBrake" type="button" aria-label="ブレーキ">減速</button><button id="kartDrift" type="button" aria-label="ドリフト">💨 ドリフト</button><button id="kartItem" type="button" aria-label="獲得したアイテムを使う" disabled>🎁 アイテム</button></div>
     </div>
   </div>
   <section id="battleHud" class="battle-hud" aria-label="島のモンスターバトル" hidden>
@@ -119,7 +119,7 @@
 <script src="spaceport3d.js?v=20261207-freedom1" defer></script>
 <script src="launch-audio.js?v=20261113-v30" defer></script>
 <script src="industry3d.js?v=20261207-freedom1" defer></script>
-<script src="kart3d.js?v=20261214-south" defer></script>
+<script src="kart3d.js?v=20261217-kart" defer></script>
 <script src="nightfestival.js?v=20261214-glow" defer></script>
 <script src="airshow3d.js?v=20261123-a1" defer></script>
 <script src="render-quality.js?v=20261208-adaptive1" defer></script>
@@ -133,7 +133,7 @@
 <script src="scene-optimization.js?v=20261214-south" defer></script>
 <script src="waterside.js?v=20261214-south" defer></script>
 <script src="island-art.js?v=20261214-south" defer></script>
-<script src="game.js?v=20261215-camera" defer></script>
+<script src="game.js?v=20261217-kart" defer></script>
 <script>
 (()=>{const root=document.getElementById('islandMenu'),toggle=document.getElementById('islandMenuToggle'),panel=document.getElementById('islandMenuPanel'),app=document.getElementById('app');
 const setOpen=(open)=>{panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'島のメニューを閉じる':'島のメニューを開く');toggle.innerHTML=open?'✕':'☰';};

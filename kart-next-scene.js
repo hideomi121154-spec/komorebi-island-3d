@@ -3,7 +3,7 @@
    Release 0.1: artist-asset pipeline prepared, graceful fallback to classic mode. */
 import * as THREE from 'three';
 
-const PALETTE=['#ffc45a','#ef6d82','#70c3d4','#b3a0ef','#7dcc9a','#f0a66c','#72c1c1','#d5b674'];
+const PALETTE=['#ff9c18','#ee3856','#227de2','#9752f5','#0ac68b','#ff602a','#0cc9dc','#ff71b2'];
 const BRANDS=['KOMO MOTOR','MINT ENERGY','NOVA TECH','WAVE MARINE','SUN BAKERY'];
 const MAT=(color,roughness=.75,metalness=.0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 const GREEN=MAT('#85c997'),SAND=MAT('#f5d9a1'),SEA=MAT('#63bed4',.25,.12);
@@ -63,7 +63,7 @@ const CAR_BODY=roundedCarGeometry(),ROUND=sphere(1,20);
 function makeDriverKart(color,index){
  const root=new THREE.Group(),shell=new THREE.Group();root.add(shell);
  const suit=material(index===0?'#ed6e56':['#6a9ee0','#9d91d8','#79c6a0','#e1b068','#d888aa','#8fc8d4','#98b77d'][index%7]);
- const helmet=material(index===0?'#ffe18a':['#bce2f3','#e0c6ed','#b9ebcf','#f9dda6','#f3b9d1','#c6e8e5','#e6edb4'][index%7]);
+ const helmet=material(index===0?'#ffbe21':['#bce2f3','#e0c6ed','#b9ebcf','#f9dda6','#f3b9d1','#c6e8e5','#e6edb4'][index%7]);
  const paint=new THREE.MeshPhysicalMaterial({color,roughness:.3,metalness:.22,clearcoat:.8,clearcoatRoughness:.2});
  const frame=mesh(shell,CAR_BODY,paint,0,.47,0);frame.receiveShadow=true;frame.castShadow=true;
  const hood=mesh(shell,new THREE.CapsuleGeometry(.59,.55,8,16),paint,0,.59,.70);hood.rotation.x=Math.PI/2;hood.scale.set(1,.55,.8);
@@ -111,7 +111,24 @@ function makeDriverKart(color,index){
   ball(driver,.15,'#fff8e6',x<0?-.44:.44,.94,.25,12);
  }
  const wheel=mesh(driver,new THREE.TorusGeometry(.36,.06,8,18),RUBBER,0,.92,.41);wheel.rotation.x=.75;
- ball(driver,.19,'#e2b76a',0,2.41,-.42,14);
+ if(index===0){
+  // A sprouting helmet and sea-green wing identify the island's home kart.
+  const mint=MAT('#008d85',.36);
+  for(const side of [-1,1]){
+   const leaf=ball(driver,1,side===1?'#3eca77':'#8de441',side*.21,2.63,-.39);
+   leaf.scale.set(.34,.115,.15);leaf.rotation.z=side*.48;
+   rect(shell,.11,.52,.13,RUBBER,side*.55,.79,-1.02);
+   rect(shell,.08,.32,.54,mint,side*.95,1.06,-1.05);
+  }
+  rect(shell,1.9,.13,.42,mint,0,1.06,-1.05);
+  rect(shell,.52,.14,.43,WHITE,0,1.06,-1.05);
+  const band=mesh(driver,new THREE.TorusGeometry(.52,.047,8,32),mint,0,2,-.38);
+  band.rotation.x=Math.PI/2;band.scale.x=1.06;
+  const badge=mesh(shell,new THREE.PlaneGeometry(.96,.29),colorBillboard('FI  01','#113853','#ffd957'),0,.72,-1.215);
+  badge.rotation.y=Math.PI;
+ }
+ const shadow=mesh(root,new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:'#101b30',transparent:true,opacity:.42,depthWrite:false}),0,.105,0);
+ shadow.rotation.x=-Math.PI/2;shadow.scale.set(1.13,1.51,1);
  const visorL=mesh(driver,new THREE.SphereGeometry(.14,12,8),helmet,-.36,2.0,-.13);visorL.scale.set(.5,1.0,1.0);
  const visorR=visorL.clone();visorR.position.x=.36;driver.add(visorR);
  // Power-up effect has its own lightweight transparent shield.
@@ -317,14 +334,14 @@ function createRaceMotionFX(scene){
  const points=new THREE.Points(geo,mat);points.frustumCulled=false;scene.add(points);
  let cursor=0,carry=0;
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- return {update(actors,models,dt,quality){
+ return {update(actors,models,dt,quality,level){
   dt=Math.min(.05,Math.max(0,dt));carry+=dt;
   if(!reduced&&carry>.045){carry=0;actors.forEach((p,i)=>{
    const k=models[i];if(!k)return;if(Math.abs(k.turn)<.45&&Math.abs(p.drift||0)<.25)return;if((p.speed||0)<4)return;
    if(quality==='performance'&&i>0)return;
-   for(const side of [-1,1]){const q=particles[cursor++%max];q.life=.55+Math.random()*.35;q.spark=Math.random()<.24;q.x=p.x+Math.cos(p.yaw)*side*.8-Math.sin(p.yaw)*.8;q.z=p.z-Math.sin(p.yaw)*side*.8-Math.cos(p.yaw)*.8;q.y=.22;q.vx=-Math.sin(p.yaw)*1.8+side*.3;q.vz=-Math.cos(p.yaw)*1.8;q.vy=q.spark?1.5:.45;}
+   for(const side of [-1,1]){const q=particles[cursor++%max];q.life=.55+Math.random()*.35;q.level=i===0?level:0;q.spark=q.level||Math.random()<.24;q.x=p.x+Math.cos(p.yaw)*side*.8-Math.sin(p.yaw)*.8;q.z=p.z-Math.sin(p.yaw)*side*.8-Math.cos(p.yaw)*.8;q.y=.22;q.vx=-Math.sin(p.yaw)*1.8+side*.3;q.vz=-Math.cos(p.yaw)*1.8;q.vy=q.spark?1.5:.45;}
   });}
-  let n=0;for(const q of particles){if(q.life<=0)continue;q.life-=dt;q.x+=q.vx*dt;q.z+=q.vz*dt;q.y=Math.max(.12,q.y+q.vy*dt);q.vy-=dt*(q.spark?4:0);pos.set([q.x,q.y,q.z],n*3);const f=Math.max(0,q.life);col.set(q.spark?[f,.5*f,.08*f]:[.55*f,.6*f,.65*f],n*3);n++;}
+  let n=0;for(const q of particles){if(q.life<=0)continue;q.life-=dt;q.x+=q.vx*dt;q.z+=q.vz*dt;q.y=Math.max(.12,q.y+q.vy*dt);q.vy-=dt*(q.spark?4:0);pos.set([q.x,q.y,q.z],n*3);const f=Math.max(0,q.life);col.set(q.level===2?[3*f,1.2*f,.03]:q.level===1?[.04,2*f,3*f]:q.spark?[f,.5*f,.08*f]:[.55*f,.6*f,.65*f],n*3);n++;}
   geo.setDrawRange(0,n);geo.attributes.position.needsUpdate=true;geo.attributes.color.needsUpdate=true;
  },dispose(){geo.dispose();mat.dispose();}};
 }
@@ -366,8 +383,17 @@ export async function createRaceView(kart,canvas){
   const rail=mesh(scene,new THREE.TubeGeometry(curve,330,.075,5,true),CHROME,0,0,0,false);rail.castShadow=false;
  }
  // Start/finish grid and grand-prix graphic banners.
- const st=kart.at(3);
- overheadGantry(scene,kart,kart.at(kart.length*.037),'KOMOREBI GP','#167a93','#f6dc8d',kart.WIDTH*2+2.0);
+ const st=kart.at(kart.START);
+ const checkers=new THREE.InstancedMesh(box(.56,.012,.55),new THREE.MeshBasicMaterial(),32);
+ const tile=new THREE.Object3D();
+ for(let i=0;i<32;i++){
+  const u=(i%16-7.5)*.56,v=(Math.floor(i/16)-.5)*.55;
+  tile.position.set(st.x+Math.cos(st.yaw)*u+Math.sin(st.yaw)*v,.095,st.z-Math.sin(st.yaw)*u+Math.cos(st.yaw)*v);
+  tile.rotation.y=st.yaw;tile.updateMatrix();checkers.setMatrixAt(i,tile.matrix);
+  checkers.setColorAt(i,new THREE.Color((i+Math.floor(i/16))%2?'#fffbe7':'#15273c'));
+ }
+ scene.add(checkers);
+ overheadGantry(scene,kart,st,'ISLAND KART','#167a93','#f6dc8d',kart.WIDTH*2+2.0);
  for(let i=0;i<5;i++){
   const p=kart.at(kart.length*(.12+i*.182)),theme=kart.SPONSORS[i];
   overheadGantry(scene,kart,p,BRANDS[i],theme.color,theme.accent,kart.WIDTH*2+2.0);
@@ -382,10 +408,23 @@ export async function createRaceView(kart,canvas){
   const ring=mesh(group,new THREE.TorusGeometry(.78,.062,7,21),material('#fff3c6'),0,0,0,false);ring.rotation.y=.35;
   items.push({group,base:group.position.y,id:i});
  }
- for(const d of kart.JUMP_DISTANCES){
-  const p=kart.at(d),g=new THREE.Group();g.position.set(p.x,.12,p.z);g.rotation.y=p.yaw;scene.add(g);
-  rect(g,6,.20,3.4,'#f5b866',0,.10,0);
-  for(let i=-2;i<=2;i++)rect(g,.30,.03,2.9,'#fff2bd',i*1.1,.23,0);
+ // Painted chevrons share their locations and widths with the simulation.
+ function padPaint(bg){
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const ctx=c.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,128,128);
+  ctx.strokeStyle='#fffde2';ctx.lineWidth=10;
+  for(const y of [9,48,87]){
+   ctx.beginPath();ctx.moveTo(13,y+26);ctx.lineTo(64,y);ctx.lineTo(115,y+26);ctx.stroke();
+  }
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({map,toneMapped:false});
+ }
+ const dash=padPaint('#009cae'),jump=padPaint('#ff8c25');
+ for(const {distance,lane} of [...kart.DASH_PADS,...kart.JUMP_DISTANCES.map(distance=>({distance,lane:0}))]){
+  const p=kart.at(distance),g=new THREE.Group();g.position.set(p.x,.115,p.z);g.rotation.y=p.yaw;scene.add(g);
+  const pad=mesh(g,new THREE.PlaneGeometry(lane?2.9:6.3,2.6),lane?dash:jump,-lane,lane?0:.16,0);
+  pad.rotation.x=-Math.PI/2;pad.rotation.z=Math.PI;
+  if(!lane){g.rotation.order='YXZ';g.rotation.x=-.115;}
  }
  // Coherent, softly lit hills, clouds and floating original race mascots.
  const clouds=[];
@@ -417,13 +456,26 @@ export async function createRaceView(kart,canvas){
  const surfaceEffects=createSurfaceEffects(scene,kart,renderer);
  const daySky=new THREE.Color('#83cceb'),nightSky=new THREE.Color('#08152e'),dayFog=new THREE.Color('#b9e7f1'),nightFog=new THREE.Color('#15233e');
  const target=new THREE.Vector3(),look=new THREE.Vector3();
- let quality='auto',active=true,prev=0,spectatorCamera='drive';
+ let quality='auto',active=true,spectatorCamera='drive',showcase=false;
+ function titleCamera(){
+  const p=kartModels[0].root,wide=camera.aspect>1.2;
+  const angle=p.rotation.y-.73,d=wide?4.9:Math.max(9,4.15/camera.aspect);
+  camera.position.set(p.position.x-Math.sin(angle)*d,wide?2.05:2.7,p.position.z-Math.cos(angle)*d);
+  camera.fov=wide?49:52;
+  camera.lookAt(p.position.x,wide?1.42:1.04,p.position.z);
+  camera.setViewOffset(camera.aspect,1,wide?-.21*camera.aspect:0,wide?0:-.005,camera.aspect,1);
+ }
+ function showGrid(data){
+  update(data,0,.016);
+  showcase=true;titleCamera();render();
+ }
  function resize(){
   const w=canvas.clientWidth||window.innerWidth,h=canvas.clientHeight||window.innerHeight;
   const cap=quality==='performance'?1:quality==='quality'?1.7:1.35;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,cap));
   renderer.setSize(Math.max(1,w),Math.max(1,h),false);
   camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();
+  if(showcase){titleCamera();render();}
  }
  function setQuality(mode){
   quality=mode==='quality'||mode==='performance'?mode:'auto';
@@ -433,10 +485,14 @@ export async function createRaceView(kart,canvas){
  window.addEventListener('resize',resize,{passive:true});resize();
  function update(state,now,dt){
   if(!state?.player)return;
+  if(showcase){showcase=false;camera.clearViewOffset();}
   const actors=[state.player,...state.opponents];
   actors.forEach((p,i)=>{
    const k=kartModels[i];if(!k)return;const s=k.root;
-   s.visible=true;s.position.set(p.x,Math.sin(now*.003+i)*.009,p.z);
+   // Cull cars in the narrow space between the chase camera and the player.
+   const gap=state.player.distance-p.distance;
+   s.visible=state.spectator||i===0||gap<.25||gap>13||Math.abs(p.lane-state.player.lane)>2;
+   s.position.set(p.x,Math.sin(now*.003+i)*.009,p.z);
    s.rotation.y=p.yaw;
    const lifted=i===0&&state.jumpTimer>0?Math.sin(Math.PI*(1-state.jumpTimer))*1.14:0;
    k.shell.position.y=lifted;
@@ -457,8 +513,10 @@ export async function createRaceView(kart,canvas){
    k.bubble.visible=i===0&&state.shield>0;
    for(const wheel of k.wheels)wheel.rotation.x+=Math.max(0,p.speed||0)*dt*.52;
   });
-  motionFX.update(actors,kartModels,dt,quality);
+  motionFX.update(actors,kartModels,dt,quality,state.driftLevel);
   items.forEach(({group,base,id})=>{
+   const distance=((state.player.distance%kart.length)+kart.length)%kart.length;
+   group.visible=state.spectator||Math.abs(distance-kart.ITEM_DISTANCES[id])>12||state.lastItemIndex!==id;
    group.rotation.y+=dt*1.45;
    group.position.y=base+Math.sin(now*.0027+id)*.19;
   });
@@ -483,7 +541,14 @@ export async function createRaceView(kart,canvas){
   // Broadcast camera tracks the actual leading racer rather than the viewer.
   const behind=kart.at(focus.distance-(spectatorCamera==='drive'?9.5:16));
   const ahead=kart.at(focus.distance+(spectatorCamera==='drive'?17:27));
-  if(spectatorCamera==='overhead'){
+  if(spectatorCamera==='drive'){
+   // Follow the actual lane, damping the small tangent steps of the road spline.
+   const a=kart.at(focus.distance-3),b=kart.at(focus.distance+3);
+   const heading=Math.atan2(b.x-a.x,b.z-a.z);
+   const d=camera.aspect<.8?9.4:6.9;
+   target.set(focus.x-Math.sin(heading)*d,3.65+speed*.013,focus.z-Math.cos(heading)*d);
+   look.set(focus.x+Math.sin(heading)*6,1.35,focus.z+Math.cos(heading)*6);
+  }else if(spectatorCamera==='overhead'){
    target.set(focus.x,29,focus.z+12);
    look.set(focus.x,0,focus.z);
   }else{
@@ -492,12 +557,13 @@ export async function createRaceView(kart,canvas){
    if(spectatorCamera==='leader'){const sweep=Math.sin(now*.00022)*2.2;target.x+=Math.cos(behind.yaw)*sweep;target.z-=Math.sin(behind.yaw)*sweep;}
   }
   const alpha=1-Math.exp(-Math.max(dt,.0001)*6.6);
-  camera.position.lerp(target,alpha);
+  if(state.countdown>0)camera.position.copy(target);
+  else camera.position.lerp(target,alpha);
   camera.lookAt(look);
   camera.fov=spectatorCamera==='overhead'?65:spectatorCamera==='leader'?72:66+Math.min(8,speed*.30);camera.updateProjectionMatrix();
   sun.position.set(focus.x-35,66,focus.z+35);sun.target.position.set(focus.x,0,focus.z);sun.target.updateMatrixWorld();
  }
  function render(){if(active)renderer.render(scene,camera);}
  function dispose(){active=false;motionFX.dispose();surfaceEffects.dispose();renderer.dispose();window.removeEventListener('resize',resize);}
- return {update,render,resize,setQuality,dispose,camera,scene,renderer,setSpectatorCamera:mode=>{spectatorCamera=['drive','leader','overhead'].includes(mode)?mode:'drive';},getQuality:()=>quality};
+ return {showGrid,update,render,resize,setQuality,dispose,camera,scene,renderer,setSpectatorCamera:mode=>{spectatorCamera=['drive','leader','overhead'].includes(mode)?mode:'drive';},getQuality:()=>quality};
 }
