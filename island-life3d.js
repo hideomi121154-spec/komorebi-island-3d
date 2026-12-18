@@ -2,6 +2,8 @@
 (()=>{
 'use strict';
 const TAU=Math.PI*2;
+const civic=window.IslandCivic;
+let accounts=null;
 const residents=[
  {name:'散歩する女の子',kind:'person',x:-4.7,z:1.2,rx:2.0,rz:1.4,speed:.00022,phase:0,shirt:'#e99eaa',hair:'#77554a',style:0},
  {name:'緑帽子の少年',kind:'person',x:3.0,z:3.8,rx:2.4,rz:1.7,speed:.00024,phase:1.7,shirt:'#72aa77',hair:'#664c37',style:1},
@@ -16,6 +18,21 @@ const residents=[
  {name:'犬',kind:'animal',variant:'dog',x:4.7,z:6.0,rx:2.2,rz:1.2,speed:.00036,phase:2.7},
  {name:'レッサーパンダ',kind:'animal',variant:'redpanda',x:-.2,z:7.3,rx:1.5,rz:.9,speed:.00020,phase:4.2}
 ];
+const workers=residents.filter(a=>a.kind==='person');
+for(const [shirt,hair,style] of [['#62c3ba','#694a3d',2],['#558aaf','#45382f',1]]){
+ workers.push({kind:'person',shirt,hair,style,phase:2.1+workers.length});
+}
+// Keep the original animal indexes, including their independent path clocks.
+const originalCount=residents.length;
+function sync(s){
+ if(!civic||!s)return;
+ accounts=s;
+ residents.length=originalCount;
+ workers.forEach((a,i)=>{
+  a.name=civic.people[i][0];a.job=civic.people[i][1];
+  if(i>=7&&civic.active(s,i))residents.push(a);
+ });
+}
 const ground=(b,x,z)=>b.sphere(x-.08,.025,z-.04,.44,.014,.31,'#66885d',3,10);
 function person(b,a,t,still,motion){
  const tick=still?0:t,step=still?0:motion.stride;
@@ -147,7 +164,37 @@ const paths=[
 const pause=[2.8,1.2,2.4,8,5,6,3,2.1,3.5,7,1.1,4.5];
 const pace=[.8,1.1,.65,.4,.55,.35,.95,1.0,.85,.32,1.8,.7];
 const phases=[0,5.1,12.4,3.3,9.2,18.1,7.6,14.2,2.4,8.1,11.2,6.3];
+// Front gate, workstation, local stall. Retrace the route after shopping.
+const shifts=[
+ [[-8.7,-1],[-6.3,1.8],[-5.2,2.6]],
+ [[1.8,2.5],[2.45,4.25],[3.62,4.45]],
+ [[8.9,2.6],[7.2,3.5],[6.1,3.15]],
+ [[-10,7.8],[-7.9,8.7],[-6.2,8.8]],
+ [[9.6,-1.2],[10.1,-.4],[9,.5]],
+ [[-3.7,7.1],[-2.4,7.6],[-1.6,6.1]],
+ [[2.8,-6.9],[2.9,-3.4],[3.5,-2.2]],
+ [[-12,-20.7],[-14.9,-20.8],[-13,-20.2]],
+ [[-7,-30.2],[-8.1,-33.8],[-6.1,-34.8]]
+];
+function shiftPose(i,motion){
+ const [home,work,stall]=shifts[i];
+ const t=accounts.time,arrive=Object.hasOwn(accounts.built,'road')?4:6;
+ const keys=[[0,home],[arrive,work],[19,work],[22,stall],[24,stall],[27,work],[30,home]];
+ const k=keys.findIndex(([at])=>at>t);
+ const [start,a]=keys[k-1],[end,b]=keys[k];
+ const u=(t-start)/(end-start),v=u*u*(3-2*u);
+ const dx=b[0]-a[0],dz=b[1]-a[1],walking=a!==b;
+ const yaw=walking?Math.atan2(dx,dz):.4*Math.sin(t+i);
+ if(motion){
+  const phase=v*Math.hypot(dx,dz)*7;
+  const weight=walking?Math.min(1,5*u,5*(1-u)):0;
+  motion.yaw=yaw;motion.idle=walking?0:1;
+  motion.stride=Math.sin(phase)*weight;motion.lift=Math.cos(phase)*weight;
+ }
+ return {x:a[0]+v*dx,z:a[1]+v*dz,yaw,t:t+i,walking};
+}
 function pose(a,now,motion=null){
+ if(accounts&&a.kind==='person')return shiftPose(workers.indexOf(a),motion);
  const index=residents.indexOf(a);
  if(index<0)return {x:a.x,z:a.z,yaw:0,t:now*.001,walking:false};
  const route=paths[index],speed=pace[index],stop=pause[index];
@@ -205,5 +252,5 @@ function drawDynamic(b,now,options={}){
   if(options.lodFor)b.actorLod=previousLod??1;
  }
 }
-window.KomorebiIslandLife={residents,pose,drawDynamic};
+window.KomorebiIslandLife={residents,pose,drawDynamic,sync};
 })();

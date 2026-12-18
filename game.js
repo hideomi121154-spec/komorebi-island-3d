@@ -70,14 +70,16 @@ const BATTLE=window.KomorebiBattle||{marker:null,drawStatic:()=>{},drawDynamic:(
 const KART=window.KomorebiKart||{places:[],drawTerrain:()=>{},drawStatic:()=>{},drawDynamic:()=>{},active:()=>false,camera:()=>null,step:()=>{},bindControls:()=>{},keyInput:()=>false,getState:()=>({active:false}),start:()=>false,stop:()=>{}};
  const INDUSTRY=window.KomorebiIndustry||{places:[],factory:{x:21,z:27},dock:{x:48,z:29.5},ship:{x:69,z:29.5},drawDynamic:()=>{},metrics:()=>({inTransit:0,loaded:0})};
 const SPACE=window.KomorebiSpaceport||{marker:{x:-24,z:-6.5},bounds:{x:-7,z:-1,rx:34,rz:28},pad:{x:-24,z:-13},phase:()=>({active:false,label:'宇宙港を準備中'}),startLaunch:()=>false,drawDynamic:()=>{}};
-const initial = {version:1,day:1,timeMinutes:480,realDateKey:null,coins:120,x:0,z:3,angle:0,inventory:{berry:0,wood:0,shell:0,fish:0,carrot:0,seed:2,coffee:0,souvenir:0,snack:0},harvested:[],shells:[],farm:[null,null,null],furniture:0,houseLevel:1,talkedDay:0,mokoGiftDay:0,questBerries:0,questSold:false,questGrown:false,claimed:[false,false,false],welcomeSeen:false,battleWins:0,redevelopmentProgress:32,redevelopmentDateKey:null,currentIsland:'home',seaLineRides:0};
+const CIVIC=window.IslandCivic,WORKS=window.CivicWorld;
+const initial = {version:1,civic:CIVIC?.restore(),day:1,timeMinutes:480,realDateKey:null,coins:120,x:0,z:3,angle:0,inventory:{berry:0,wood:0,shell:0,fish:0,carrot:0,seed:2,coffee:0,souvenir:0,snack:0},harvested:[],shells:[],farm:[null,null,null],furniture:0,houseLevel:1,talkedDay:0,mokoGiftDay:0,questBerries:0,questSold:false,questGrown:false,claimed:[false,false,false],welcomeSeen:false,battleWins:0,redevelopmentProgress:32,redevelopmentDateKey:null,currentIsland:'home',seaLineRides:0};
 const itemLabels={berry:'果物',wood:'木材',shell:'貝がら',fish:'魚',carrot:'にんじん',seed:'種',coffee:'コーヒー',souvenir:'商業島みやげ',snack:'おやつ'};
 const itemIcons={berry:'🍎',wood:'🪵',shell:'🐚',fish:'🐟',carrot:'🥕',seed:'🌱',coffee:'☕',souvenir:'🎁',snack:'🍪'};
 const basePrice={berry:32,wood:20,shell:27,fish:74,carrot:46};
 const KEY='komorebi_island_3d_v01';
-function readSave(){try{const p=JSON.parse(localStorage.getItem(KEY)||'null');if(!p||p.version!==1)return structuredCloneSafe(initial);const s=Object.assign(structuredCloneSafe(initial),p);s.inventory=Object.assign({},initial.inventory,p.inventory||{});if(!Array.isArray(s.farm)||s.farm.length!==3)s.farm=[null,null,null];if(!Array.isArray(s.claimed))s.claimed=[false,false,false];s.timeMinutes=DAYLIGHT.normalMinutes(s.timeMinutes);s.realDateKey=typeof p.realDateKey==='string'?p.realDateKey:null;s.redevelopmentProgress=REDEVELOPMENT.clamp(p.redevelopmentProgress);s.redevelopmentDateKey=typeof p.redevelopmentDateKey==='string'?p.redevelopmentDateKey:DAYLIGHT.realTimeAt(Date.now()).dateKey;s.currentIsland=SEA.isCommercial(s.x,s.z)?'commerce':'home';s.seaLineRides=Math.max(0,Math.floor(Number(p.seaLineRides)||0));s.battleWins=Math.max(0,Math.floor(Number(p.battleWins)||0));return s;}catch{return structuredCloneSafe(initial)}}
+function readSave(){try{const p=JSON.parse(localStorage.getItem(KEY)||'null');if(!p||p.version!==1)return structuredCloneSafe(initial);const s=Object.assign(structuredCloneSafe(initial),p);if(CIVIC)s.civic=CIVIC.restore(p.civic);s.inventory=Object.assign({},initial.inventory,p.inventory||{});if(!Array.isArray(s.farm)||s.farm.length!==3)s.farm=[null,null,null];if(!Array.isArray(s.claimed))s.claimed=[false,false,false];s.timeMinutes=DAYLIGHT.normalMinutes(s.timeMinutes);s.realDateKey=typeof p.realDateKey==='string'?p.realDateKey:null;s.redevelopmentProgress=REDEVELOPMENT.clamp(p.redevelopmentProgress);s.redevelopmentDateKey=typeof p.redevelopmentDateKey==='string'?p.redevelopmentDateKey:DAYLIGHT.realTimeAt(Date.now()).dateKey;s.currentIsland=SEA.isCommercial(s.x,s.z)?'commerce':'home';s.seaLineRides=Math.max(0,Math.floor(Number(p.seaLineRides)||0));s.battleWins=Math.max(0,Math.floor(Number(p.battleWins)||0));return s;}catch{return structuredCloneSafe(initial)}}
 function structuredCloneSafe(v){return JSON.parse(JSON.stringify(v))}
 let state=readSave();
+window.KomorebiIslandLife?.sync?.(state.civic);
 const input={up:false,down:false,left:false,right:false};
 let pendingWalkDirection=null,walkingSlow=false;
 function pressWalkDirection(dir){
@@ -610,6 +612,7 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  for(let i=0;i<12;i++){const a=i/12*Math.PI*2;b.sphere(-7+2.9*Math.cos(a),.17,6+2.18*Math.sin(a),.29,.19,.32,i%2?'#e1daa4':'#f5e6b9',4,6)}
  }
  EXPANSION.ground(b);
+ WORKS?.ground(b,state.civic);
  softwareGroundCount=b.vertices.length/9;
  // Houses and fenced gardens.
  b.foregroundBuildings=villageHouses.map(({spec,x,z,shop})=>({
@@ -638,6 +641,7 @@ function buildStatic(){const b=new MeshBuilder(!!battleSession?.active);b.archit
  b.cylinder(-2.4,.18,1.7,.62,.36,9,'#b18b61');b.cylinder(-2.4,.37,1.7,.53,.035,9,'#efcd95');
  detailedBridge=b.architectureDetail&&!!WATER;
  EXPANSION.objects(b);
+ WORKS?.draw(b,state.civic);
  REDEVELOPMENT.drawStatic(b,state.redevelopmentProgress);
  SEA.drawStatic(b);
  BATTLE.drawStatic(b);
@@ -903,6 +907,7 @@ function buildDynamic(now,includeRocket=true,sceneView=null){const b=new MeshBui
   return Math.min(tier,clamp(pixels/196,sceneView.slow?.40:.47,1));
  },reducedMotion});
  b.smoothLighting=false;b.characterDetail=false;b.actorLod=1;
+ WORKS?.construction(b,state.civic);
  drawAvailableSupplies(b);
  shells.forEach((s,i)=>{if(state.shells.includes(i))return;b.sphere(s.x,.08,s.z,.27,.17,.26,'#fff0d5',5,7);b.sphere(s.x+.12,.20,s.z,.09,.09,.09,'#fae0b3',4,5)});
  farmPlots.forEach((p,i)=>{const f=state.farm[i];if(!f)return;
@@ -1327,6 +1332,7 @@ function walkingObstacles(now){
  if(visualDetail&&NIGHT_LIGHTS)for(const [x,z] of NIGHT_LIGHTS.homeLamps)circles.push({x,z,r:.14});
  const arena=BATTLE.obstacles?.(now);
  if(arena){circles.push(...arena.circles);boxes.push(...arena.boxes)}
+ if(WORKS)boxes.push(...WORKS.obstacles(state.civic));
  const life=window.KomorebiIslandLife;
  if(life)for(const a of life.residents){const p=life.pose(a,now);circles.push({x:p.x,z:p.z,r:a.kind==='person'?.67:.85,mobile:true})}
  return {circles,boxes};
@@ -1335,7 +1341,7 @@ function canPlayerWalk(x,z,obstacles){
  if(!Number.isFinite(x)||!Number.isFinite(z))return false;
  if(indoor.room)return roomWalkable(x,z);
  if(SEA.isCommercial(x,z))return SEA.walkable(x,z);
- if(!EXPANSION.canWalk(x,z)||REDEVELOPMENT.within(x,z))return false;
+ if((!EXPANSION.canWalk(x,z)&&!WORKS?.onHarbor(state.civic,x,z))||REDEVELOPMENT.within(x,z))return false;
  // The pond is an ellipse, not the smaller circle formerly used for collision.
  if(((x+7)/3.25)**2+((z-6)/2.55)**2<1)return false;
  for(const c of obstacles.circles)if(dist(x,z,c.x,c.z)<c.r+PLAYER_RADIUS)return false;
@@ -1413,7 +1419,9 @@ function render(now){if(!gameReady)return;renderQuality?.observe(now);
  if(!indoor.room)updateMoko(now);
  const spacePhase=SPACE.phase(now),spaceHud=$('spaceHud');if(rocketCameraActive&&!spacePhase.active)restoreRocketCamera();const launchView=rocketCameraActive&&spacePhase.active&&!indoor.room;$('app').classList.toggle('cinematic-view',!!(launchView||festivalShow)&&!indoor.room&&!battleSession?.active&&!KART.active()&&fishing.stage==='idle');if(spaceHud){spaceHud.hidden=!!indoor.room||!spacePhase.active;if(!spaceHud.hidden&&spaceHud.textContent!=='🚀 '+spacePhase.label)spaceHud.textContent='🚀 '+spacePhase.label;}
   if(railRide.active)updateSeaRide(now);
- const speed=4.1,{sx,sy,first}=takeWalkIntent();
+ if(CIVIC)updateCivic(elapsed);
+ const speed=!indoor.room&&WORKS?.onRoad(state.civic,state.x,state.z)?5.15:4.1;
+ const {sx,sy,first}=takeWalkIntent();
  let stride=0;
  if(!paused&&!railRide.active&&!rocketCameraActive&&!KART.active()&&!battleSession?.active&&(sx||sy)){
   if(festivalShow)endShowView();
@@ -1760,7 +1768,7 @@ function playRareChime(){
 }
 function save(){try{const snapshot=(indoor.room||indoor.transition)&&indoor.original?{...state,x:indoor.original.x,z:indoor.original.z,angle:indoor.original.angle}:state;localStorage.setItem(KEY,JSON.stringify(snapshot));$('saveStatus').textContent='● セーブ済'}catch{$('saveStatus').textContent='⚠ 保存できません'}}
 function updateRedevelopmentHud(){const p=REDEVELOPMENT.clamp(state.redevelopmentProgress);$('redevelopmentPercent').textContent=p+'%';$('redevelopmentLabel').textContent=p>=100?'🏙️ 新しいマンションが完成！':'🏗️ 島の再開発中 · '+REDEVELOPMENT.stage(p);if($('redevelopmentFill').style)$('redevelopmentFill').style.width=p+'%';$('redevelopmentHud').setAttribute?.('aria-label','島の再開発 '+p+'%・詳細を開く')}
-function updateHud(){ updateClockHud();updateRedevelopmentHud();$('coinPill').textContent=String(state.coins);$('coinPill').setAttribute?.('aria-label','所持コイン '+state.coins);if($('islandNamePill'))$('islandNamePill').textContent=state.currentIsland==='commerce'?'🛍️ 商業島・みなと島':'🌿 フリーダムアイランド';
+function updateHud(){ updateCivicFund();updateClockHud();updateRedevelopmentHud();$('coinPill').textContent=String(state.coins);$('coinPill').setAttribute?.('aria-label','所持コイン '+state.coins);if($('islandNamePill'))$('islandNamePill').textContent=state.currentIsland==='commerce'?'🛍️ 商業島・みなと島':'🌿 フリーダムアイランド';
  let msg='🎉 おねがい達成！';if(!state.claimed[0])msg='🍎 果物を3個集めよう '+Math.min(3,state.questBerries)+'/3';else if(!state.claimed[1])msg='🏪 お店で何か売ってみよう';else if(!state.claimed[2])msg='🥕 畑でにんじんを育てよう';$('missionShort').textContent=msg}
 function setContext(){if(KART.active()||battleSession?.active)return;if(fishing.stage!=='idle'||indoor.transition||watering.active||railRide.active)return;const t=nearest;if(indoor.room){const names={exit:'島に出る',clerk:'店員さんと話す',seeds:'商品を見る',goods:'買取をお願い',bed:'ベッドで休む',dresser:'着替える',table:'作業テーブルを見る'};$('interactHint').textContent=t?t.icon+' '+t.name+' に近づいたよ':'🏠 室内を歩いて探検しよう';$('actionBtn').textContent=t?names[t.id]:'調べる';return}$('interactHint').textContent=t?t.icon+' '+t.name+' が近くにあるよ':'島を自由に探検しよう';$('actionBtn').textContent=t?(t.id==='shop'?'お店に入る':(t.id==='npc'||t.id==='moko')?'話しかける':t.id==='home'?'家に入る':t.id==='cottage'?'コテージに入る':t.id==='seaStationHome'||t.id==='seaStationCity'?'列車に乗る':t.id.startsWith('city')?'施設を利用する':t.id==='redevelopment'?'工事現場を見る':t.id==='battleArena'?'バトルをする':t.id==='kartTrack'?'カートレース':t.id==='industrialFactory'?'工場を見る':t.id==='industrialPort'?'積み込み港を見る':t.id==='spaceport'?(SPACE.phase(performance.now()).active?'発射進行中':'🚀 ロケット発射'):t.id==='camp'?'休憩する':t.id==='falls'?'滝を眺める':t.id==='pier'?'海を眺める':t.id==='pond'?'釣りをする':t.id.startsWith('plot')?plotActionLabel(Number(t.id.slice(4))):t.id.startsWith('shell')?'拾う':t.id.startsWith('resource')?'受け取る':'採集する'):'調べる'}
 function give(id,amount){state.inventory[id]=(state.inventory[id]||0)+amount}
@@ -2157,8 +2165,53 @@ function row(icon,title,detail,button,handler,disabled=false){const el=document.
 function paragraph(parent,text,cls){let p=document.createElement('p');p.textContent=text;if(cls)p.className=cls;parent.appendChild(p);return p}
 function tag(parent,name,txt){let e=document.createElement(name);e.textContent=txt;parent.appendChild(e);return e}
 function addButton(parent,label,fn,cls='primary'){const el=document.createElement('button');el.textContent=label;el.className=cls;el.addEventListener('click',fn);parent.appendChild(el);return el}
+let refreshCivic=null,lastCivicSecond=-1;
+function updateCivicFund(){
+ if(CIVIC)$('civicFund').textContent=state.civic.fund.toLocaleString('ja-JP')+' G';
+}
+function saveCivic(){
+ updateCivicFund();save();
+ if($('saveStatus').textContent.includes('⚠'))showToast('⚠ 保存できません。持ち物からバックアップを保存してください');
+}
+function civicAvailable(){
+ return state.welcomeSeen&&!document.hidden&&!indoor.room&&!indoor.transition&&!railRide.active&&
+  !rocketCameraActive&&!KART.active()&&!battleSession?.active&&fishing.stage==='idle'&&!watering.active;
+}
+function updateCivic(elapsed){
+ if(!civicAvailable()||(paused&&panelType!=='civic'))return;
+ const s=state.civic,events=CIVIC.advance(s,Math.min(elapsed,1));
+ if(events.completed){
+  window.KomorebiIslandLife?.sync?.(s);rebuildWorld();
+  showToast(CIVIC.byId(events.completed).name+'が完成！');
+ }
+ if(events.completed||events.paid){
+  saveCivic();
+  if(panelType==='civic')refreshCivic?.();
+  else if(events.paid&&!events.completed&&s.turn===1)showToast('初めての税収！ ☰ → 島長室で道を舗装しよう');
+ }
+ if(panelType==='civic'&&Math.floor(s.time*4)!==lastCivicSecond){
+  lastCivicSecond=Math.floor(s.time*4);window.CivicView.tick(s);
+ }
+}
+function visitCivic(p){
+ if(!civicAvailable())return;
+ const origin={x:p.x,z:p.id==='road'?4.3:p.id==='port'&&!Object.hasOwn(state.civic.built,'port')?-27:p.z+3.7};
+ const obstacles=walkingObstacles(performance.now());
+ const point=findSafeWalkPoint(origin,(x,z)=>canPlayerWalk(x,z,obstacles),4);
+ if(!point){showToast('少し待ってからもう一度試してね');return}
+ clearWalkInput();state.x=camFocus.x=point.x;state.z=camFocus.z=point.z;
+ state.currentIsland='home';state.angle=0;playerFacing=Math.PI;
+ cameraPan.x=cameraPan.z=0;cameraZoom=1;cameraPitch=.15;cameraYaw=0;
+ overviewMode=seaLineOverview=industrialOverview=festivalShow=false;
+ $('redevelopmentViewBtn').classList.remove('active');
+ nearest=findNearby();closePanel();save();showToast(p.name);
+}
 function openPanel(type){panelType=type;paused=true;clearWalkInput();document.querySelectorAll('[data-dir]').forEach(e=>e.classList.remove('pressed'));const overlay=$('panelOverlay'),title=$('panelTitle'),content=$('panelContent');content.replaceChildren();overlay.hidden=false;
- if(type==='bag'){title.textContent='🎒 持ち物';for(let id of Object.keys(itemLabels)){let count=state.inventory[id];content.appendChild(row(itemIcons[id],itemLabels[id],count+' 個',null,null))}paragraph(content,'📦 果物と木材は、島の収穫かごと資材置き場でも毎日受け取れるよ。','tip-box');addButton(content,'セーブデータをバックアップ',exportSave,'secondary');addButton(content,'📂 バックアップを読み込む',importSave,'secondary');addButton(content,'🏝️ 新しい島をはじめる',()=>openPanel('restart'),'secondary')}
+ overlay.classList.toggle('civic-open',type==='civic');
+ if(type==='civic'){
+  title.textContent='島長室';
+  refreshCivic=window.CivicView.mount(content,state.civic,{save:saveCivic,visit:visitCivic});
+ }else if(type==='bag'){title.textContent='🎒 持ち物';for(let id of Object.keys(itemLabels)){let count=state.inventory[id];content.appendChild(row(itemIcons[id],itemLabels[id],count+' 個',null,null))}paragraph(content,'📦 果物と木材は、島の収穫かごと資材置き場でも毎日受け取れるよ。','tip-box');addButton(content,'セーブデータをバックアップ',exportSave,'secondary');addButton(content,'📂 バックアップを読み込む',importSave,'secondary');addButton(content,'🏝️ 新しい島をはじめる',()=>openPanel('restart'),'secondary')}
  else if(type==='restart'){title.textContent='🏝️ 島を最初から始める';paragraph(content,'現在のコイン・持ち物・建設進捗・依頼達成・日数はすべて初期状態に戻ります。現在のセーブはこの画面を開くだけでは消えません。','tip-box');paragraph(content,'必要なら先にバックアップを保存してください。操作後は新しい島から遊び直せます。');addButton(content,'💾 先にバックアップを保存',exportSave,'secondary');addButton(content,'やめる（現在の島に戻る）',()=>openPanel('bag'),'secondary');addButton(content,'初期化して新しい島を始める',restartIsland,'danger')}
  else if(type==='shop'){title.textContent='🏪 フリーダム商店';paragraph(content,'いらっしゃいませ！ 今日の買取価格はこちら。');for(let id of ['berry','wood','shell','fish','carrot']){const count=state.inventory[id],p=price(id);content.appendChild(row(itemIcons[id],itemLabels[id]+' ×'+count,'1個 '+p+'コイン','1個売る',()=>{if(state.inventory[id]<=0)return;state.inventory[id]--;state.coins+=p;state.questSold=true;maybeQuest();save();updateHud();openPanel('shop');showToast('🪙 '+p+'コインで売れた！')},count<1))}
  tag(content,'h3','🛍️ お買い物');content.appendChild(row('🌱','にんじんの種','30コイン','買う',()=>{if(state.coins<30)return;state.coins-=30;give('seed',1);save();updateHud();openPanel('shop');showToast('🌱 種を1つ買ったよ！')},state.coins<30));content.appendChild(row('🪑','お庭のベンチ','160コイン・家の前に置かれる','買う',()=>{if(state.coins<160||state.furniture>=1)return;state.coins-=160;state.furniture=1;save();updateHud();openPanel('shop');showToast('🪑 お庭にベンチを置いたよ！')},state.coins<160||state.furniture>=1));paragraph(content,'価格は日によって少し変わるよ。果物や建設資材は毎朝また補充されるから、少しずつ貯めてね。','tip-box')}
@@ -2210,7 +2263,9 @@ addButton(content,'島へ戻る',closePanel,'secondary')}
   else if(type==='map'){title.textContent='🗺 フリーダムアイランドの地図';const map=document.createElement('canvas');map.width=520;map.height=420;map.setAttribute('aria-label','島の地図と現在位置');map.style.cssText='display:block;width:100%;height:auto;border-radius:17px;border:2px solid #f7ead0;background:#abdadd';content.appendChild(map);SEA.paintMap(map,state);paragraph(content,'🔴 赤い点が現在地。海上列車「フリーダムシーライン」で2つの島を往復できるよ。駅で「列車に乗る」を押そう。','tip-box')}
   else if(type==='quests'){title.textContent='📋 島のおねがい';const quests=[{done:state.questBerries>=3,claimed:state.claimed[0],txt:'🍎 果物を3個集めよう',progress:Math.min(3,state.questBerries)+'/3',reward:70},{done:state.questSold,claimed:state.claimed[1],txt:'🏪 商店で何か売ろう',progress:state.questSold?'達成':'未達成',reward:80},{done:state.questGrown,claimed:state.claimed[2],txt:'🥕 にんじんを育てて収穫しよう',progress:state.questGrown?'達成':'未達成',reward:100}];for(const q of quests){content.appendChild(row(q.claimed?'✅':'⭐',q.txt,q.progress+' ・報酬 '+q.reward+'コイン',null,null))}paragraph(content,'おねがいは自動で達成・報酬受け取りになるよ。','tip-box')}
  updateHud()}
-function closePanel(){$('panelOverlay').hidden=true;paused=false;panelType='';setContext()}
+function closePanel(){
+ if(panelType==='civic'){refreshCivic=null;saveCivic()}
+ $('panelOverlay').hidden=true;paused=false;panelType='';setContext()}
 // Explicit two-stage restart: opening the bag never erases old progress.
 function restartIsland(){
  const fresh=structuredCloneSafe(initial);
@@ -2218,7 +2273,7 @@ function restartIsland(){
  catch{showToast('⚠️ セーブを初期化できませんでした。ストレージを確認してください。');return false}
  // Adopt the fresh snapshot BEFORE reload: pagehide/visibilitychange save handlers
  // must not overwrite the new island with the previous in-memory state.
- state=readSave();indoor.original=null;indoor.room=null;indoor.transition=false;
+ state=readSave();window.KomorebiIslandLife?.sync?.(state.civic);indoor.original=null;indoor.room=null;indoor.transition=false;
  railRide.active=false;nearest=null;
  if(typeof window.location?.reload==='function'){window.location.reload();return true}
  // In-memory fallback used by non-browser test environments.
@@ -2248,7 +2303,7 @@ function importSave(){
    if(!Array.isArray(safe.claimed)||!Array.isArray(safe.farm))throw Error('セーブ内容が不正です');
    localStorage.setItem(KEY,JSON.stringify(safe));
    // Prevent the pagehide autosave from replacing an imported backup.
-   state=readSave();indoor.original=null;indoor.room=null;indoor.transition=false;
+   state=readSave();window.KomorebiIslandLife?.sync?.(state.civic);indoor.original=null;indoor.room=null;indoor.transition=false;
    railRide.active=false;
    if(typeof window.location?.reload==='function'){window.location.reload();return}
    rebuildWorld();updateHud();closePanel();
@@ -2259,6 +2314,7 @@ function importSave(){
 }
 function exportSave(){const data=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download='komorebi-save-day'+state.day+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('セーブデータを書き出したよ')}
 function bindControls(){KART.bindControls(stopKartRace);
+ $('civicBtn')?.addEventListener('click',()=>{if(CIVIC&&!paused&&civicAvailable())openPanel('civic')});
  $('airshowBtn')?.addEventListener('click',startAirshow);
  $('battleBtn')?.addEventListener('click',()=>{if(!battleSession?.active)startIslandBattle();else finishIslandBattle()});
  $('battleBackBtn')?.addEventListener('click',()=>{$('battleMoves').dataset.open='no';updateBattleHud()});
@@ -2322,7 +2378,7 @@ function bindControls(){KART.bindControls(stopKartRace);
  const overheadButton=$('fireworksOverheadBtn');
  overheadButton.addEventListener('click',()=>watchFestival(true));
  $('fishBack').addEventListener('click',stopFishing);$('roomDialogClose').addEventListener('click',closeRoomDialogue);
- $('startBtn').addEventListener('click',()=>{$('welcomeOverlay').hidden=true;paused=false;state.welcomeSeen=true;save();showToast('🌿 島を探検しよう！')});document.addEventListener('visibilitychange',()=>{if(document.hidden){BATTLE_AUDIO?.pause();if(fishing.stage!=='idle')stopFishing();if(watering.active)finishWatering();save()}else{if(battleSession?.active)BATTLE_AUDIO?.resume();syncRealClock();save()}});window.addEventListener('pageshow',()=>{syncRealClock();if(battleSession?.active)BATTLE_AUDIO?.resume()});window.addEventListener('pagehide',()=>{BATTLE_AUDIO?.pause();save()});
+ $('startBtn').addEventListener('click',()=>{$('welcomeOverlay').hidden=true;paused=false;state.welcomeSeen=true;save();showToast('☰ → 島長室で、島の最初の道をつくろう！')});document.addEventListener('visibilitychange',()=>{if(document.hidden){BATTLE_AUDIO?.pause();if(fishing.stage!=='idle')stopFishing();if(watering.active)finishWatering();save()}else{if(battleSession?.active)BATTLE_AUDIO?.resume();syncRealClock();save()}});window.addEventListener('pageshow',()=>{syncRealClock();if(battleSession?.active)BATTLE_AUDIO?.resume()});window.addEventListener('pagehide',()=>{BATTLE_AUDIO?.pause();save()});
 }
 function start(){try{initializeGL();bindControls();syncRealClock();updateHud();setContext();$('poster').classList.add('hidden');$('loadingBanner').hidden=true;gameReady=true;if(!state.welcomeSeen){$('welcomeOverlay').hidden=false;paused=true}if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='train')beginSeaJourney();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='kart')startKartRace();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battle')startIslandBattle();if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='battlefx'){startIslandBattle();battleAction('thunder');}if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='fireworks'){beginShowView();festivalStartedAt=0;$('festivalViewBtn').textContent='花火を終了'}
  if(state.welcomeSeen&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('demo')==='airshow'){

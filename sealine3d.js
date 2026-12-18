@@ -262,7 +262,7 @@ function paintMap(canvas,state){
  c.fillStyle='#98d2db';c.fillRect(0,0,w,h);
  c.save();
  // Wider home island and new city districts both fit on this map.
- const scale=Math.min((w-28)/136,(h-40)/88),sx=44,sz=33;
+ const scale=Math.min((w-28)/136,(h-40)/88),sx=44,sz=39;
  c.translate(14,18);c.scale(scale,scale);c.translate(sx,sz);
  function ellipse(x,z,rx,rz,color){c.fillStyle=color;c.beginPath();c.ellipse(x,z,rx,rz,0,0,Math.PI*2);c.fill();}
  const home=window.KomorebiExpansion,origin=home?.landCenter||{x:-2.6,z:0};
@@ -283,6 +283,21 @@ function paintMap(canvas,state){
  for(const [x,z,icon] of [[-6,-5,'🏡'],[6,-5,'🏪'],[-7,6,'🎣'],[14,-5,'🏗️'],[-21,-5,'🏘️'],[-18,9.3,'🏡'],[-12.4,15.3,'🌄'],[-24,-13,'🚀'],[17.4,2.8,'🚉'],
   [21,27,'🏭'],[38,30,'🚗'],[69,29.5,'🚢'],[43.6,-2.8,'🚉'],[52,-4.6,'🛍️'],[59,-1,'☕'],[51.6,-10,'🏨'],[63.6,5,'🎡'],[65.1,-9.8,'🏙️'],[42.3,-10.8,'🏘️'],[58.5,-15.5,'📚'],[43.5,7.5,'🏞️'],[68,-1.8,'⛵']]){
   c.save();c.translate(x,z);c.scale(1/scale,1/scale);c.font='18px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(icon,0,0);c.restore();
+ }
+ const works=state.civic?.built;
+ if(works&&window.IslandCivic){
+  if(Object.hasOwn(works,'port')){
+   c.fillStyle='#f5dfad';c.fillRect(-14,-37,14,11);
+   c.fillStyle='#a3d48e';c.fillRect(-13.5,-36.5,13,10);
+   c.fillStyle='#ad7854';c.fillRect(-8,-41,2,6);
+  }
+  if(Object.hasOwn(works,'road')){c.fillStyle='#bd7348';c.fillRect(-.8,-1,1.6,5.6)}
+  for(const p of window.IslandCivic.projects){
+   if(p.id==='road'||!Object.hasOwn(works,p.id))continue;
+   c.save();c.translate(p.x,p.z);c.scale(1/scale,1/scale);
+   c.font='15px system-ui';c.textAlign='center';c.textBaseline='middle';
+   c.fillText(({water:'💧',power:'⚡',clinic:'🏥',school:'🏫',port:'⚓'})[p.id],0,0);c.restore();
+  }
  }
  ellipse(state.x,state.z,.7,.7,'#ec7158');c.strokeStyle='white';c.lineWidth=.2;c.stroke();
  c.restore();
