@@ -7,6 +7,7 @@
   <meta name="description" content="FREEDOM ISLAND — 島で歩く、集める、育てる。オリジナルの小さな生活ゲーム。">
   <title>FREEDOM ISLAND | 自由に生きる、もうひとつの世界。</title>
   <link rel="stylesheet" href="styles.css?v=20261217-kart">
+  <link rel="stylesheet" href="civic.css?v=20261218-1">
 </head>
 <body>
 <div id="app">
@@ -30,6 +31,7 @@
       <div class="island-menu-heading">島のメニュー <small>選ぶと閉じます</small></div>
       <div id="islandNamePill" class="island-name-pill">🌿 フリーダムアイランド</div>
       <div id="statusBar"><span id="missionShort">🍎 果物を3個集めよう</span><span id="saveStatus">● セーブ済</span></div>
+      <div class="island-menu-grid island-menu-outdoor"><button type="button" id="civicBtn"><span>島長室・公共事業</span><small id="civicFund">0 G</small></button></div>
       <div class="island-menu-section">持ち物・記録</div>
       <div class="island-menu-grid"><button id="bagBtn">持ち物</button><button id="questBtn">おねがい</button><button id="nextDayBtn">セーブ</button></div>
       <div class="island-menu-grid"><button type="button" id="menuCameraReset">視点を戻す</button><button type="button" id="unstuckBtn">広場へ戻る</button></div>
@@ -82,7 +84,7 @@
   </div>
   <div id="loadingBanner">島の準備をしています…</div>
   <div class="overlay" id="panelOverlay" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"><div class="panel-head"><h2 id="panelTitle">持ち物</h2><button id="panelClose" aria-label="閉じる">✕</button></div><div id="panelContent"></div></section></div>
-  <div class="overlay" id="welcomeOverlay" hidden><section class="panel welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"><div class="welcome-icon" aria-hidden="true"></div><h2 id="welcomeTitle">島へようこそ！</h2><p>まずは広場のかごで果物を集めよう。お店に寄ったり、畑を耕したり、あとは気の向くまま。</p><div class="tips"><strong>操作方法</strong><span>左下の矢印で歩く</span><span>近づいたら右下の「調べる」</span><span>指でなぞって視点を回転</span><span>メニューの海上列車で商業島へ</span><span>異世界ひろばで2D・3Dを探検</span></div><button class="primary" id="startBtn">島の暮らしをはじめる →</button></section></div>
+  <div class="overlay" id="welcomeOverlay" hidden><section class="panel welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"><div class="welcome-icon" aria-hidden="true"></div><h2 id="welcomeTitle">おかえりなさい、島長！</h2><p>「島長、また荷車が泥にはまったよ！」配達員のカイが広場で待っています。7人の島民の税金で、最初の道を舗装しましょう。</p><div class="tips"><strong>操作方法</strong><span>左下の矢印で歩く</span><span>近づいたら右下の「調べる」</span><span>指でなぞって視点を回転</span><span>メニューの海上列車で商業島へ</span><span>☰ → 島長室・公共事業で工事を選ぶ</span></div><button class="primary" id="startBtn">島の暮らしをはじめる →</button></section></div>
 
 
   <div id="fishHud" class="fish-hud" data-stage="ready" hidden>
@@ -114,7 +116,7 @@
 <script src="moko3d.js?v=20261218-scale" defer></script>
 <script src="expansion3d.js?v=20261214-south" defer></script>
 <script src="redevelopment3d.js?v=20261120-material1" defer></script>
-<script src="sealine3d.js?v=20261207-detail1" defer></script>
+<script src="sealine3d.js?v=20261218-civic" defer></script>
 <script src="world-expansion-v23.js?v=20261214-south" defer></script>
 <script src="spaceport3d.js?v=20261207-freedom1" defer></script>
 <script src="launch-audio.js?v=20261113-v30" defer></script>
@@ -127,13 +129,16 @@
 <script src="battle3d.js?v=20261214-south" defer></script>
 <script src="battle-effects.js?v=20261118-b4" defer></script>
 <script src="battle-audio.js?v=20261214-atelier" defer></script>
-<script src="island-life3d.js?v=20261218-scale" defer></script>
+<script src="civic.js?v=20261218-1" defer></script>
+<script src="civic-world.js?v=20261218-1" defer></script>
+<script src="civic-view.js?v=20261218-1" defer></script>
+<script src="island-life3d.js?v=20261218-civic" defer></script>
 <script src="night-lighting.js?v=20261215-camera" defer></script>
 <script src="natural-scenery.js?v=20261207-nature1" defer></script>
 <script src="scene-optimization.js?v=20261214-south" defer></script>
 <script src="waterside.js?v=20261214-south" defer></script>
 <script src="island-art.js?v=20261214-south" defer></script>
-<script src="game.js?v=20261218-scale" defer></script>
+<script src="game.js?v=20261218-civic" defer></script>
 <script>
 (()=>{const root=document.getElementById('islandMenu'),toggle=document.getElementById('islandMenuToggle'),panel=document.getElementById('islandMenuPanel'),app=document.getElementById('app');
 const setOpen=(open)=>{panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'島のメニューを閉じる':'島のメニューを開く');toggle.innerHTML=open?'✕':'☰';};
