@@ -134,187 +134,161 @@ function createRenderer(gl){
  * from the shore, by looking up, or from the overhead camera. Deterministic
  * seeded explosions avoid network textures and heavy audio/video downloads.
  */
-// Let the nine ordinary bursts finish before the featured rare face appears.
-const SHOW_CYCLE=33000;
-const RARE_AT=14000,RARE_LIFE=2550;
-const showPattern=[
- {at:140,x:0,y:26,z:-3,r:5.7,color:[1,.72,.31],rays:248,life:5450,kind:'gold'},
- {at:500,x:1,y:17,z:2,r:4.1,color:[1,.23,.32],rays:185,life:4520,kind:'red'},
- {at:760,x:-3.9,y:20,z:0,r:1.9,color:[1,.30,.72],rays:83,life:3600,kind:'pink'},
- {at:970,x:-3.0,y:17,z:-2,r:1.6,color:[.38,1,.63],rays:70,life:3420,kind:'green'},
- {at:1250,x:-4.5,y:15,z:1,r:1.9,color:[1,.40,.67],rays:76,life:3670,kind:'pink'},
- {at:590,x:4.0,y:21,z:-4,r:2.1,color:[.42,1,.67],rays:86,life:3900,kind:'green'},
- {at:1780,x:4.9,y:19,z:1,r:2.4,color:[1,.64,.32],rays:93,life:4150,kind:'gold'},
- {at:2050,x:-2.0,y:23,z:3,r:1.8,color:[1,.32,.71],rays:78,life:3320,kind:'pink'},
- {at:2540,x:3.2,y:14,z:-1,r:1.8,color:[.35,.94,1],rays:73,life:3200,kind:'green'},
- {at:3030,x:-4.5,y:23,z:-4,r:2.1,color:[1,.75,.38],rays:82,life:3630,kind:'gold'},
- // Grand finale: staggered volleys across the entire skyline, not a single cluster.
- {at:3500,x:-9.0,y:25,z:-6,r:4.6,color:[.41,.80,1],rays:160,life:4300,kind:'pink'},
- {at:3700,x:9.0,y:27,z:-5,r:5.1,color:[1,.75,.38],rays:200,life:5000,kind:'gold'},
- {at:4050,x:-6.4,y:31,z:-9,r:6.4,color:[1,.72,.31],rays:240,life:5250,kind:'gold'},
- {at:4330,x:6.2,y:30,z:-8,r:5.4,color:[1,.30,.72],rays:175,life:4600,kind:'pink'},
- {at:4850,x:0,y:34,z:-11,r:7.1,color:[1,.84,.54],rays:265,life:5200,kind:'gold'},
- {at:5300,x:-11.5,y:19,z:2,r:3.8,color:[.38,1,.63],rays:130,life:3850,kind:'green'},
- {at:5600,x:11.5,y:21,z:1,r:4.1,color:[.42,.78,1],rays:135,life:3900,kind:'pink'},
- {at:5950,x:0,y:23,z:4,r:4.7,color:[1,.23,.32],rays:155,life:4000,kind:'red'}
-];
-// Twelve launch positions on a full ring around the festival viewing point.
-// World-space X/Z placement makes the show genuinely visible in every direction
-// when the player rotates the camera (not a flat panorama pasted on screen).
-const surroundColors=[[1,.79,.40],[.43,.83,1],[1,.40,.72],[.48,1,.70],[.87,.68,1],[1,.54,.35]];
+// Times mark ignition. Each comet leaves the water 850 ms earlier.
+// The timeline is shared by the sky, shoreline reflections and sound.
+const SHOW_CYCLE=60000;
+const showPalette={
+ gold:[1,.69,.26],red:[1,.17,.15],pink:[1,.32,.53],green:[.21,1,.66],
+ aqua:[.16,.79,1],violet:[.62,.34,1],willow:[1,.67,.21]
+};
+const showPattern=[];
+function shell(at,x,y,r,kind,life=3450,z=0,level=0){
+ showPattern.push({at,x,y,z,r,kind,life,level,color:showPalette[kind],
+  rays:kind==='willow'?290:Math.round(44+18*r)});
+}
+shell(1100,0,24,9,'gold',4900);
+shell(5800,-5,17,5,'red');
+shell(6950,5,19,5,'aqua');
+shell(8500,0,26,7,'pink',3800,-3);
+const colors=['red','violet','aqua','pink','green','gold'];
 for(let i=0;i<12;i++){
- const angle=TWO_PI*i/12;
- const radius=19+(i%3)*3.2;
- showPattern.push({at:3250+i*235,x:Math.cos(angle)*radius,y:27+(i%4)*3.2,
-  z:Math.sin(angle)*radius,r:4.2+(i%4)*.65,color:surroundColors[i%surroundColors.length],
-  rays:105+(i%3)*25,life:3650+(i%3)*360,kind:i%4===0?'gold':i%3===0?'pink':'green'});
+ const side=i%2?1:-1;
+ shell(10400+1180*i,side*(3+i%5),15+(i*7)%13,4+i%3,colors[i%6],3400,-i%4);
+ if(i%3===1)shell(10700+1180*i,-side*7,13,3,'gold',2900,2,1);
 }
-// Additional small, medium and large traditional chrysanthemum fireworks.
-// Stagger launches around the skyline to avoid one overwhelming flash on phones.
-for(let i=0;i<30;i++){
- const angle=TWO_PI*i/30;
- const radius=8+(i%5)*3.4;
- const size=i%6===0?6.1:i%3===0?3.7:1.5+(i%4)*.38;
- showPattern.push({at:300+i*293,x:Math.cos(angle)*radius,
-  y:19+(i%7)*2.7,z:Math.sin(angle)*radius,r:size,
-  color:surroundColors[(i+2)%surroundColors.length],
-  rays:size>5?170:size>3?105:52,life:size>5?4500:size>3?3300:2400,
-  kind:i%4===0?'gold':i%4===1?'pink':i%4===2?'green':'red'});
+// Mirrored pairs sweep towards the centre above the fan batteries.
+for(let i=0;i<5;i++){
+ for(const sign of [-1,1])shell(25300+i*2900+sign*135,sign*(8-i),14+i*2,4+i*.35,
+  colors[(i+(sign+1))%6],3100,-i);
+ shell(26500+i*2900,0,25+i%2*3,6.5,i%2?'violet':'gold',3550,-4);
 }
-const FACE_KINDS=['face-round','face-bunny','face-cat'];
-const FACE_SHAPES=Object.fromEntries(FACE_KINDS.map(kind=>{
- const points=[],white=[1,.95,.88],pink=[1,.36,.62],eye=[.65,.92,1];
- function ellipse(cx,cy,rx,ry,n,color){for(let i=0;i<n;i++){const a=TWO_PI*i/n;points.push({x:cx+rx*Math.cos(a),y:cy+ry*Math.sin(a),color,size:4});}}
- ellipse(0,.12,.73,.65,96,white);
- if(kind==='face-bunny'){ellipse(-.35,-.79,.17,.55,32,white);ellipse(.35,-.79,.17,.55,32,white);}
- if(kind==='face-cat'){for(const side of [-1,1])for(let i=0;i<32;i++){const t=i/31;points.push({x:side*(.25+.43*t),y:-.43-.58*(1-Math.abs(t*2-1)),color:white,size:4});}}
- for(const side of [-1,1]){ellipse(side*.25,-.02,.065,.09,14,eye);ellipse(side*.43,.24,.11,.065,14,pink);}
- ellipse(0,.29,.12,.055,18,white);
- return [kind,points];
-}));
-function rareAtCycle(cycle,group=0){const slot=group*10+(group===0?2+Math.floor(random(cycle*131+group*97+19)*8):Math.floor(random(cycle*131+group*97+19)*10));return {slot,faceType:FACE_KINDS[(cycle+group)%3]};}
-function renderFaceTexture(c,kind){c.clearRect(0,0,768,768);c.save();c.globalCompositeOperation='lighter';for(const p of FACE_SHAPES[kind]){const rgb=p.color.map(v=>Math.round(v*255)).join(',');c.fillStyle='rgb('+rgb+')';c.beginPath();c.arc(384+p.x*250,384+p.y*250,3.8,0,TWO_PI);c.fill();}c.restore();}
-const showPalette={gold:[1,.72,.31],red:[1,.23,.32],pink:[1,.30,.72],green:[.38,1,.63]};
-// Exactly one surprise in each group of ten launches, at a seeded random
-// position. This avoids dry spells without inflating the stated 10% frequency.
-function spectacleEventsAt(ms){
+for(let i=0;i<6;i++){
+ const at=40100+i*1590;
+ shell(at,0,25+i%3*2,7,colors[(i+2)%6],3200,-4);
+ for(const s of [-1,1]){
+  shell(at+300+s*155,s*(5+i%3),14+i%3*2,4.2,colors[(i+3+s)%6],2600,1);
+  shell(at+760,s*10,11,2.6,'gold',2400,0,2);
+ }
+}
+// Breath, then the descending gold crown. Leave the sea quiet at the loop seam.
+shell(51500,0,29,12.9,'willow',7050,-2);
+shell(52750,-6.9,13.3,4.8,'pink',3770,1);
+shell(53100,6.9,13.6,4.6,'aqua',3700,1);
+for(const s of [-1,1])shell(53700,9*s,8,2.3,'gold',2600,2,1);
+showPattern.sort((a,b)=>a.at-b.at);
+function spectacleEventsAt(ms,level=0){
  const t=Math.max(0,ms),cycle=Math.floor(t/SHOW_CYCLE),phase=t%SHOW_CYCLE;
- const selections=Array.from({length:6},(_,g)=>rareAtCycle(cycle,g));
- return showPattern.flatMap((original,index)=>{
-  const group=selections.findIndex(v=>v.slot===index);
-  const spec=group<0?original:{...original,at:RARE_AT+group*3000,x:0,z:-3,y:26,r:5.5,life:RARE_LIFE,kind:'face',faceType:selections[group].faceType,color:[1,.8,.7]};
-  const age=phase-spec.at;
-  if(age< -580||age>=spec.life)return [];
-  return [{spec,age,index,cycle}];
- });
+ const events=[];
+ for(let index=0;index<showPattern.length;index++){
+  const spec=showPattern[index],age=phase-spec.at;
+  if(spec.level<=level&&age>=-ROCKET_MS&&age<spec.life)events.push({spec,age,index,cycle});
+ }
+ return events;
 }
-function burstLighting(ms,intensity){
- if(intensity<=.02)return {strength:0,color:[1,.8,.5]};
+function burstLighting(ms,intensity,level=0){
  let brightness=0,tint=[1,.8,.5];
- for(const {spec,age} of spectacleEventsAt(ms)){
-  if(age>=0&&age<spec.life){
-   const pulse=Math.pow(1-age/spec.life,2.4)*(spec.kind==='gold'?1:.83);
-   if(pulse>brightness){brightness=pulse;tint=spec.color;}
+ const reflections=new Float32Array(12);
+ if(intensity>.02)for(const {spec,age} of spectacleEventsAt(ms,level)){
+  if(age<0)continue;
+  const pulse=(.66*Math.exp(-age/275)+.34*(1-age/spec.life))*(spec.kind==='willow'?1.24:1);
+  if(pulse>brightness){brightness=pulse;tint=spec.color;}
+  const i=spec.x< -2?0:spec.x>2?8:4;
+  const power=intensity*(1-age/spec.life)*(spec.kind==='willow'?1.18:.82);
+  if(power>Math.max(reflections[i],reflections[i+1],reflections[i+2])){
+   for(let c=0;c<3;c++)reflections[i+c]=spec.color[c]*power;
+   reflections[i+3]=spec.x;
   }
  }
- return {strength:Math.min(.20,brightness*.18*intensity),color:tint};
+ return {strength:Math.min(.20,brightness*.18*intensity),color:tint,reflections};
 }
-function worldParticles(ms,intensity,origin=[5,-3],reducedMotion=false,detail=1,lineSegments=null,includeFaceOutline=true){
+const fans=[25000,28000,31000,34000,37000,40400,43600,46800,53100,54300];
+// One fixed pair of staging buffers per WebGL context. Tests and Canvas2D
+// can still request an independent snapshot without sharing mutable storage.
+const pointBudget=15500;
+function worldParticles(ms,intensity,origin=[11,-54],reducedMotion=false,detail=1,lineSegments=null,level=0,storage=null){
  if(intensity<=.005||reducedMotion)return new Float32Array(0);
- const output=[],active=spectacleEventsAt(ms);
- const density=clamp(detail,.45,1);
- const maxPoints=Math.ceil(15500*density);
+ const active=spectacleEventsAt(ms,level);
+ const density=clamp(detail,.45,1),phase=Math.max(0,ms)%SHOW_CYCLE;
+ const maxPoints=Math.ceil(pointBudget*density),white=[1,1,.87],gold=showPalette.gold;
+ if(!active.length&&!fans.some(at=>phase>=at&&phase<=at+2100))return new Float32Array(0);
+ const output=storage||new Float32Array(maxPoints*8);
+ let cursor=0;
  function add(x,y,z,size,col,alpha){
-  if(alpha<.025||output.length>=maxPoints*8)return;
-  output.push(x,y,z,size,col[0],col[1],col[2],clamp(alpha));
+  if(alpha<.012||cursor>=maxPoints*8)return;
+  output[cursor++]=x;output[cursor++]=y;output[cursor++]=z;output[cursor++]=size;
+  output[cursor++]=col[0];output[cursor++]=col[1];output[cursor++]=col[2];output[cursor++]=clamp(alpha);
  }
- // Two near-white launch fountains continuously spray from the shore.
- // The spark jets are staggered so the lower scene never looks static.
- const phase=(Math.max(0,ms)%SHOW_CYCLE)*.001;
- for(let fountain=0;fountain<3;fountain++){
-  const fx=origin[0]+(fountain-1)*2.25-1.9,fz=origin[1]+4.2;
-  for(let j=0;j<100*density;j++){
-   const fraction=(phase*.37+j*.6180339887+fountain*.29)%1;
-   const age=fraction;
-   const spread=(.18+1.05*age*age)*(random(j*191+fountain*73)-.5);
-   const y=1+age*16.2-3.8*age*age;
-   const alpha=(1-age*.77)*intensity*(.68+.32*random(j*97+fountain*9));
-   add(fx+spread,y,fz+.30*Math.sin(j*4.8),j%9===0?7.6:3.8,
-     j%5===0?[1,1,.96]:[1,.83,.48],alpha);
+ // Stagger the fan comets. Their tails follow older positions on each arc.
+ for(const at of fans){
+  const age=phase-at;
+  if(age<0||age>2100)continue;
+  const count=5+level;
+  for(let j=-count;j<=count;j++){
+   const a=j/count*1.07,head=(age-26*Math.abs(j))/1350;
+   for(let k=0;k<35*density;k++){
+    const f=k/(35*density),u=head-f*.76;
+    if(u<0||u>1)continue;
+    const x=origin[0]+Math.sin(a)*10*u+.15*j;
+    const y=.16+Math.cos(a)*12*u-4.8*u*u;
+    const alpha=(1-f*.7)*(1-u*u)*intensity;
+    add(x,y,origin[1]+2,k?6:13,k?gold:white,alpha);
+    if(k&&lineSegments&&lineSegments.length<maxPoints*16){
+     const v=u+.76/(35*density);
+     lineSegments.push(x,y,origin[1]+2,1,...gold,alpha,
+      origin[0]+Math.sin(a)*10*v+.15*j,.16+Math.cos(a)*12*v-4.8*v*v,origin[1]+2,1,...gold,alpha);
+    }
+   }
   }
  }
  for(const {spec,age,index} of active){
-  const centerX=origin[0]+spec.x,centerZ=origin[1]+spec.z;
-  const seed=index+12;
-  // White-hot launch rocket rises before the opening. Its glitter trail curls.
+  const cx=origin[0]+spec.x,cz=origin[1]+spec.z,seed=index+12;
   if(age<0){
-   const t=clamp(1+age/580),head=1+(spec.y-1)*t*t*(3-2*t);
-   if(t<=0)continue;
-   for(let i=0;i<22;i++){
-    const u=i/22,dy=u*(2.5+5*t);
-    const a=.95*(1-u)*intensity;
-    add(centerX+.19*Math.sin(seed+i*1.5+t*3),Math.max(.07,head-dy),centerZ,
-      i===0?13:4.0,i%4===0?[1,1,.96]:[1,.72,.35],a);
+   const t=clamp(1+age/ROCKET_MS);
+   for(let i=0;i<34;i++){
+    const f=i/34,u=t-f*.36;
+    if(u<0)break;
+    add(cx+.08*Math.sin(seed+i*1.5+t*3),.1+(spec.y-.1)*u*(1.6-.6*u),cz,
+     i===0?13:4.6,i%4===0?white:gold,(1-f)*intensity);
    }
    continue;
   }
-  // A complete spherical shell projected through the camera. Radial trails,
-  // gravity, changing radii, colored sparks and twinkling tips create
-  // gold willow, crimson chrysanthemum and smaller flower bursts.
-  if(spec.kind==='face'){
-   const t=clamp(age/spec.life),grow=.32+.86*Math.pow(Math.min(1,t*2.1),.60),radius=spec.r*1.48*grow,fade=Math.pow(1-t,.58)*intensity;
-   if(includeFaceOutline)for(const p of FACE_SHAPES[spec.faceType])add(centerX+p.x*radius*.65,spec.y-p.y*radius*.65-1.6*t*t,centerZ,5,p.color,fade);
-   for(let j=0;j<48*density;j++){const a=TWO_PI*j/48;add(centerX+Math.cos(a)*radius*.78,spec.y+Math.sin(a)*radius*.78,centerZ,3,[1,.8,.5],fade*.32);}
-   continue;
+  const t=age/spec.life,willow=spec.kind==='willow',warm=willow||spec.kind==='gold';
+  const fade=Math.pow(1-t,willow?.55:.81)*intensity;
+  const rays=Math.floor(spec.rays*density),trails=willow?27:warm?14:10;
+  if(t<.17)add(cx,spec.y,cz,32,white,fade*(1-t/.17));
+  if(willow&&t<.55)add(cx,spec.y,cz,31,gold,fade*(1-t/.55));
+  // A slowing shell under gravity. Sample past positions, not straight spokes
+  // translated downward, so the crown bends and trails behind the falling tips.
+  const path=[];
+  for(let k=0;k<trails;k++){
+   const f=k/(trails-1),u=t-f*Math.min(t*.99,willow?.44:.24);
+   path.push({f,reach:spec.r*(1-Math.exp(-(willow?5.6:4.1)*u)),drop:(willow?18:5)*u*u});
   }
-  const t=clamp(age/spec.life);
-  const fade=Math.pow(1-t,spec.kind==='willow'?.48:spec.kind==='gold'?.72:.95)*intensity;
-  const expand=spec.r*Math.pow(Math.min(1,t*1.70),.57)*(1+.09*t);
-  const fall=(spec.kind==='willow'?43:spec.kind==='gold'?5.3:2.8)*t*t;
-  const rays=Math.max(32,Math.floor(spec.rays*density));
-  const trails=spec.kind==='willow'?19:spec.kind==='gold'?12:spec.kind==='red'?10:8;
-  if(t<.19)add(centerX,spec.y,centerZ,27,[1,1,.9],fade*(1-t/.19));
-  for(let j=0;j<rays;j++){
-   const latitude=1-2*((j+.5)/rays);
-   const latitudeRadius=Math.sqrt(Math.max(0,1-latitude*latitude));
-   const angle=j*2.399963229728653+random(seed*113+j*17)*.22;
-   const ux=Math.cos(angle)*latitudeRadius;
-   const uz=Math.sin(angle)*latitudeRadius*.84;
-   const uy=latitude;
-   const variation=.74+.49*random(seed*381+j*67);
-   const arc=spec.kind==='gold'?1.0:1.0;
-   const radius=expand*variation*arc*(spec.kind==='willow'?.72:1);
-   const flicker=.76+.24*Math.sin(age*.010+j*3.41);
-   let previousTrailPoint=null;
+  for(let j=0;j<rays&&cursor<maxPoints*8;j++){
+   const lat=1-2*(j+.5)/rays,ring=Math.sqrt(1-lat*lat);
+   const angle=j*2.3999632297+random(seed*113+j*17)*.16;
+   const v=.79+.27*random(seed*381+j*67);
+   const dx=Math.cos(angle)*ring*v,dz=Math.sin(angle)*ring*v*.86,dy=lat*v;
+   const flicker=.72+.28*Math.sin(age*.015+j*3.41),drag=.85+.35*random(j*13+seed);
+   let px,py,pz;
    for(let k=0;k<trails;k++){
-    const relative=1-k*(spec.kind==='willow'?.027:spec.kind==='gold'?.045:spec.kind==='red'?.060:.071);
-    const x=centerX+ux*radius*relative;
-    const z=centerZ+uz*radius*relative;
-    const gravity=fall*(1+(1-relative)*.36);
-    const y=Math.max(.35,spec.y+uy*radius*relative-gravity);
-    const twinkle=(k===0?flicker:1)*(.98-k*.078);
-    const white=k===0||j%17===0&&k<2;
-    const color=white?[1,1,.87]:spec.color;
-    const pointSize=k===0?(spec.kind==='willow'?9.2:spec.kind==='gold'?12.4:11.5):spec.kind==='willow'?5.8:spec.kind==='gold'?7.4:6.7;
-    const alpha=fade*twinkle*(spec.kind==='willow'?Math.min(1,Math.max(0,(y-.35)/2.2)):.99);
-    add(x,y,z,pointSize,color,alpha);
-    // Real connected ribbons, so the long golden/red tails never look like a dotted ring.
-    if(lineSegments&&previousTrailPoint&&lineSegments.length<maxPoints*16){
-     const p=previousTrailPoint,brightness=clamp(alpha*1.45);
-     lineSegments.push(p[0],p[1],p[2],1,spec.color[0],spec.color[1],spec.color[2],brightness);
-     lineSegments.push(x,y,z,1,spec.color[0],spec.color[1],spec.color[2],brightness);
+    const {f,reach,drop}=path[k];
+    const x=cx+dx*reach+drop*.05,y=spec.y+dy*reach-drop*drag,z=cz+dz*reach;
+    const alpha=fade*(1-f*.95)*(k?1:flicker)*clamp(y/2);
+    if(y>.1)add(x,y,z,k?(willow?5.7:5.2):9,k===0?white:spec.color,alpha);
+    if(lineSegments&&k&&y>.1&&py>.1&&alpha>.025&&lineSegments.length<maxPoints*16){
+     const [r,g,b]=spec.color,a=clamp(alpha*(willow?1.5:1));
+     lineSegments.push(px,py,pz,1,r,g,b,a,x,y,z,1,r,g,b,a);
     }
-    previousTrailPoint=[x,y,z];
-   }
-   // Glitter falls slightly behind the long golden willow tips.
-   if(spec.kind==='gold'&&j%3===0){
-    const a=.54+.32*random(j*31+seed);
-    add(centerX+ux*radius*a,spec.y+uy*radius*a-fall-1.4*t,centerZ+uz*radius*a,
-      3.0,[1,.87,.54],fade*(.50+.3*random(j*47)));
+    px=x;py=y;pz=z;
+    if(willow&&k%4===1){
+     const yy=y-random(seed+j*113+k)*t*2.8;
+     if(yy>.1)add(x+.09*Math.sin(j+k),yy,z,4.4,gold,fade*flicker);
+    }
    }
   }
  }
- return new Float32Array(output);
+ return output.subarray(0,cursor);
 }
 /* Procedurally generated transparent glow sprites.
  * Standard VFX technique: animated camera-facing quads are positioned in the
@@ -331,6 +305,8 @@ function createBurstBillboards(gl){
   gold:{base:'255,181,52',hot:'255,243,184',rays:270},
   red:{base:'255,56,86',hot:'255,225,234',rays:210},
   pink:{base:'255,69,176',hot:'255,222,245',rays:160},
+  aqua:{base:'36,194,255',hot:'204,246,255',rays:165},
+  violet:{base:'164,80,255',hot:'240,220,255',rays:160},
   green:{base:'72,255,146',hot:'223,255,232',rays:160}
  };
  const textures={};
@@ -344,9 +320,17 @@ function createBurstBillboards(gl){
  const pos=gl.getAttribLocation(textureProgram,'aPos'),uv=gl.getAttribLocation(textureProgram,'aUv');
  const viewLoc=gl.getUniformLocation(textureProgram,'uView'),projLoc=gl.getUniformLocation(textureProgram,'uProj');
  const textureLoc=gl.getUniformLocation(textureProgram,'uTexture'),opacityLoc=gl.getUniformLocation(textureProgram,'uOpacity');
- for(const kind of [...Object.keys(schemes),...FACE_KINDS]){
-  canvas.width=canvas.height=kind.startsWith('face-')?768:512;
-  if(kind.startsWith('face-'))renderFaceTexture(c,kind);else{
+ for(const kind of [...Object.keys(schemes),'smoke']){
+  if(kind==='smoke'){
+   c.clearRect(0,0,512,512);
+   for(let j=0;j<75;j++){
+    const a=j*2.4,r=random(j*9)*145,x=256+r*Math.cos(a),y=256+r*Math.sin(a);
+    const cloud=c.createRadialGradient(x,y,0,x,y,42+random(j)*60);
+    cloud.addColorStop(0,'rgba(164,159,174,.14)');
+    cloud.addColorStop(1,'rgba(100,97,119,0)');
+    c.fillStyle=cloud;c.fillRect(x-104,y-104,208,208);
+   }
+  }else{
   const scheme=schemes[kind];
   c.clearRect(0,0,512,512);
   c.save();c.translate(256,256);c.globalCompositeOperation='lighter';c.lineCap='round';
@@ -389,13 +373,20 @@ function createBurstBillboards(gl){
    c.fillStyle='rgba('+scheme.hot+','+(.15+random(seed*17+j*7)*.55)+')';
    c.beginPath();c.arc(x,y,.36+random(j*67)*.68,0,TWO_PI);c.fill();
   }
-  c.restore();}
+  c.restore();
+  const bloom=c.createRadialGradient(256,256,0,256,256,250);
+  bloom.addColorStop(0,'rgba('+scheme.hot+',.96)');
+  bloom.addColorStop(.14,'rgba('+scheme.base+',.42)');
+  bloom.addColorStop(.70,'rgba('+scheme.base+',.13)');
+  bloom.addColorStop(1,'rgba('+scheme.base+',0)');
+  c.save();c.globalCompositeOperation='lighter';c.fillStyle=bloom;c.fillRect(0,0,512,512);c.restore();
   // One soft bloom per completed burst instead of a blur for every spark.
   // Drawing the canvas into itself samples a snapshot before the draw.
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.48;
-  c.shadowColor=kind.startsWith('face-')?'#ffcc88':'rgb('+schemes[kind].base+')';
-  c.shadowBlur=kind.startsWith('face-')?10:7;
+  c.shadowColor='rgb('+schemes[kind].base+')';
+  c.shadowBlur=7;
   c.drawImage(canvas,0,0);c.restore();
+  }
   const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
@@ -408,7 +399,7 @@ function createBurstBillboards(gl){
  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
  gl.bindTexture(gl.TEXTURE_2D,null);
  return {
-  draw(ms,intensity,origin,view,proj){
+  draw(ms,intensity,origin,view,proj,level){
    if(intensity<=.005)return;
    const cameraRight=[view[0],view[4],view[8]],cameraUp=[view[1],view[5],view[9]];
    gl.useProgram(textureProgram);
@@ -418,14 +409,16 @@ function createBurstBillboards(gl){
    gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(uv);
    gl.enable(gl.DEPTH_TEST);gl.depthMask(false);
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
-   for(const {spec,age} of spectacleEventsAt(ms)){
+   for(const {spec,age} of spectacleEventsAt(ms,level)){
     if(age<0||age>spec.life)continue;
     const t=clamp(age/spec.life);
-    const grow=spec.kind==='face'?.32+.86*Math.pow(Math.min(1,t*2.1),.60):.22+.83*Math.pow(Math.min(1,t*1.8),.60);
-    const opacity=intensity*Math.pow(1-t,spec.kind==='face'?.58:spec.kind==='gold'?.60:.80)*(spec.kind==='face'?1:.86);
+    const willow=spec.kind==='willow';
+    const grow=1-Math.exp(-(willow?5.6:4.1)*t);
+    for(const smoke of [true,false]){
+    const opacity=intensity*(smoke?.42*Math.sin(Math.PI*t):willow?.59*Math.max(0,1-t*1.65):.66*(1-t)**1.4);
     if(opacity<.025)continue;
-    const radius=spec.r*(spec.kind==='face'?1.48:1.10)*grow;
-    const center=[origin[0]+spec.x,spec.y-(spec.kind==='gold'?3.0:1.6)*t*t,origin[1]+spec.z];
+    const radius=spec.r*(smoke?.5+t:1.15*grow);
+    const center=[origin[0]+spec.x+(smoke?t*4:0),spec.y+(smoke?t*1.8:-2*t*t),origin[1]+spec.z];
     const vertices=[];
     for(const [ix,iy,u,v] of [[-1,-1,0,0],[1,-1,1,0],[-1,1,0,1],[1,1,1,1]]){
      vertices.push(center[0]+radius*(cameraRight[0]*ix+cameraUp[0]*iy),
@@ -436,9 +429,10 @@ function createBurstBillboards(gl){
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
     gl.vertexAttribPointer(pos,3,gl.FLOAT,false,20,0);
     gl.vertexAttribPointer(uv,2,gl.FLOAT,false,20,12);
-    gl.bindTexture(gl.TEXTURE_2D,textures[spec.kind==='face'?spec.faceType:spec.kind]);
+    gl.bindTexture(gl.TEXTURE_2D,textures[smoke?'smoke':willow?'gold':spec.kind]);
     gl.uniform1f(opacityLoc,opacity);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    }
    }
    gl.disable(gl.BLEND);gl.depthMask(true);
    gl.disableVertexAttribArray(pos);gl.disableVertexAttribArray(uv);
@@ -460,15 +454,27 @@ function createWorldRenderer(gl){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Festival spectacle link: '+gl.getProgramInfoLog(program));
  const buffer=gl.createBuffer(),lineBuffer=gl.createBuffer(),aWorld=gl.getAttribLocation(program,'aWorld'),aTint=gl.getAttribLocation(program,'aTint');
  const uView=gl.getUniformLocation(program,'uView'),uProj=gl.getUniformLocation(program,'uProj'),uScale=gl.getUniformLocation(program,'uScale'),uLine=gl.getUniformLocation(program,'uLine');
+ const pointData=new Float32Array(pointBudget*8),lineData=new Float32Array(pointBudget*16);
+ const lineSegments={
+  length:0,
+  push(x,y,z,w,r,g,b,a,x2,y2,z2,w2,r2,g2,b2,a2){
+   let i=this.length;
+   lineData[i++]=x;lineData[i++]=y;lineData[i++]=z;lineData[i++]=w;
+   lineData[i++]=r;lineData[i++]=g;lineData[i++]=b;lineData[i++]=a;
+   lineData[i++]=x2;lineData[i++]=y2;lineData[i++]=z2;lineData[i++]=w2;
+   lineData[i++]=r2;lineData[i++]=g2;lineData[i++]=b2;lineData[i++]=a2;
+   this.length=i;
+  }
+ };
  let billboards=null;
  try{billboards=createBurstBillboards(gl)}catch(error){console.warn('Procedural firework glows disabled:',error)}
  return {
-  draw(ms,intensity,origin,view,proj,pixelRatio,reducedMotion=false){
-   const detail=(pixelRatio||1)<1.35?.68:(pixelRatio||1)>=1.85?1.18:1;
-   const lineSegments=[];
-   const points=worldParticles(ms,intensity,origin,reducedMotion,detail,lineSegments,false);
+  draw(ms,intensity,origin,view,proj,pixelRatio,reducedMotion=false,level=0){
+   const detail=(pixelRatio||1)<1.35?.68:1;
+   lineSegments.length=0;
+   const points=worldParticles(ms,intensity,origin,reducedMotion,detail,lineSegments,level,pointData);
    if(!points.length)return;
-   billboards?.draw(ms,intensity,origin,view,proj);
+   billboards?.draw(ms,intensity,origin,view,proj,level);
    gl.useProgram(program);
    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
    gl.uniformMatrix4fv(uView,false,view);gl.uniformMatrix4fv(uProj,false,proj);
@@ -479,7 +485,7 @@ function createWorldRenderer(gl){
    gl.enableVertexAttribArray(aTint);
    if(lineSegments.length){
     gl.bindBuffer(gl.ARRAY_BUFFER,lineBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(lineSegments),gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER,lineData.subarray(0,lineSegments.length),gl.DYNAMIC_DRAW);
     gl.vertexAttribPointer(aWorld,4,gl.FLOAT,false,32,0);
     gl.vertexAttribPointer(aTint,4,gl.FLOAT,false,32,16);
     gl.uniform1f(uLine,1);
@@ -497,10 +503,10 @@ function createWorldRenderer(gl){
   destroy(){billboards?.destroy();gl.deleteBuffer(buffer);gl.deleteBuffer(lineBuffer);gl.deleteProgram(program)}
  };
 }
-function drawCanvas(ctx,width,height,ms,intensity,reducedMotion=false){
+function drawCanvas(ctx,width,height,ms,intensity,reducedMotion=false,level=0,project=null,origin=[0,0]){
  if(intensity<=.005)return;
  const starsOnly=makeParticles(ms,intensity,reducedMotion,true);
- const fireworks=worldParticles(ms,intensity,[0,0],reducedMotion,.66);
+ const fireworks=worldParticles(ms,intensity,origin,reducedMotion,.55,null,level);
  ctx.save();ctx.globalCompositeOperation='lighter';
  function paint(x,y,r,col,alpha){
   if(x<-20||y<-20||x>width+20||y>height+20)return;
@@ -511,10 +517,12 @@ function drawCanvas(ctx,width,height,ms,intensity,reducedMotion=false){
  for(let i=0;i<starsOnly.length;i+=7)
   paint(starsOnly[i]*width,starsOnly[i+1]*height,starsOnly[i+2]*.5,
    [starsOnly[i+3],starsOnly[i+4],starsOnly[i+5]],starsOnly[i+6]);
- for(let i=0;i<fireworks.length;i+=8)
-  paint((.50+fireworks[i]*.020)*width,(.88-fireworks[i+1]*.0128)*height,
-   fireworks[i+3]*.44,[fireworks[i+4],fireworks[i+5],fireworks[i+6]],fireworks[i+7]);
+ for(let i=0;i<fireworks.length;i+=8){
+  const x=fireworks[i],y=fireworks[i+1],z=fireworks[i+2];
+  const p=project?project(x,y,z):{x:(.50+x*.024)*width,y:(.78-y*.016)*height};
+  if(p)paint(p.x,p.y,fireworks[i+3]*.26,[fireworks[i+4],fireworks[i+5],fireworks[i+6]],fireworks[i+7]*.75);
+ }
  ctx.restore();
 }
-window.KomorebiNightFestival={CYCLE,ROCKET_MS,BURST_MS,stars,eventsAt,fireworkAt,makeParticles,burstLighting,createRenderer,drawCanvas,worldParticles,createWorldRenderer,SHOW_CYCLE,RARE_AT,RARE_LIFE,showPattern,spectacleEventsAt,rareAtCycle,FACE_KINDS,FACE_SHAPES};
+window.KomorebiNightFestival={CYCLE,ROCKET_MS,BURST_MS,stars,eventsAt,fireworkAt,makeParticles,burstLighting,createRenderer,drawCanvas,worldParticles,createWorldRenderer,SHOW_CYCLE,showPattern,spectacleEventsAt};
 })();

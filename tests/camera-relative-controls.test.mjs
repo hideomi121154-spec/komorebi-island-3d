@@ -114,7 +114,7 @@ test('fireworks and overhead viewing return to the original orbit and keep the p
  for(const overhead of [false,true]){
   press('festivalViewBtn');
   assert.equal(api.getFestival().active,true);
-  near(api.getCameraHeading(),Math.atan2(save.x-11,save.z+8));
+  near(api.getCameraHeading(),0);
   if(overhead){
    press('fireworksOverheadBtn');
    assert.ok(api.getFestival().pitch>1);
@@ -155,12 +155,20 @@ test('walk framing keeps the hat and feet visible above the controls on the firs
   assert.ok(far.reach>35&&near.reach<normal.reach);
  }
 });
-test('show view frames both the main burst and the player from near and distant locations',()=>{
- for(const range of [0,2,7,11,18,25,48,95]){
-  const lens=showLens(range,1,0);
-  const burst=screenY(lens,26,range);
-  assert.ok(burst>.05&&burst<.5);
-  assert.ok(screenY(lens,0)<.94);
-  assert.ok(screenY(lens,2.6)>burst);
+test('offshore camera frames the crown, launch and sea on phones and wide displays',()=>{
+ for(const aspect of [390/844,360/800,3/4,1,844/390]){
+  const lens=showLens(aspect,1,0);
+  assert.ok(screenY(lens,42,2)>.035);
+  assert.ok(screenY(lens,29,2)<.45);
+  assert.ok(screenY(lens,0)<.94&&screenY(lens,0)>.65);
  }
+});
+test('photo mode hides the HUD, restores it on tap, and clears on exit',()=>{
+ const {api,node,press}=boot(),before=api.getState();
+ const hidden=()=>node('app').classList.contains('festival-photo');
+ press('festivalPhotoBtn');assert.ok(api.getFestival().active&&hidden());
+ press('festivalRestore');assert.ok(!hidden()&&api.getFestival().active);
+ press('festivalPhotoBtn');press('festivalViewBtn');
+ assert.ok(!hidden()&&!api.getFestival().active);
+ assert.deepEqual(api.getState(),before);
 });
