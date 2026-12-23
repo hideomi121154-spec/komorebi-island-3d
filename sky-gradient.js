@@ -9,7 +9,7 @@ function createRenderer(gl){
  const enhancedFrag=`precision mediump float;varying vec2 vUV;
  uniform vec3 uTop;uniform vec3 uHorizon;uniform float uEnhanced;
  uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uForward;
- uniform vec2 uHalfFov;uniform vec3 uSun;uniform float uDark;uniform float uTime;
+ uniform vec2 uHalfFov;uniform vec3 uSun;uniform float uDark;uniform float uTime;uniform float uFestival;
  float hash2(vec2 p){p=fract(p*vec2(.1031,.11369));p+=dot(p,p.yx+19.19);return fract((p.x+p.y)*p.x);}
  float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash2(i),hash2(i+vec2(1.,0.)),f.x),mix(hash2(i+vec2(0.,1.)),hash2(i+vec2(1.,1.)),f.x),f.y);}
  void main(){
@@ -28,7 +28,7 @@ function createRenderer(gl){
     vec3 cloudTint=mix(vec3(.25,.33,.46),mix(vec3(.78,.85,.90),vec3(.99,.98,.94),smoothstep(.49,.76,n)),day);
     c=mix(c,cloudTint,cloud*(.42+.48*day));
    }
-   if(uDark>.43){
+   if(uDark>.43&&uFestival<.5){
     float moon=length(ray-normalize(vec3(.26,.32,-1.)));
     c+=vec3(1.,.92,.68)*smoothstep(.43,.74,uDark)*(.77*(1.-smoothstep(.036,.038,moon))+.25*(1.-smoothstep(.01,.17,moon)));
    }
@@ -56,7 +56,7 @@ function createRenderer(gl){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Sky program: '+gl.getProgramInfoLog(program));
  const attr=gl.getAttribLocation(program,'aClip');
  const top=gl.getUniformLocation(program,'uTop'),horizon=gl.getUniformLocation(program,'uHorizon');
- const uniforms=Object.fromEntries(['uEnhanced','uRight','uUp','uForward','uHalfFov','uSun','uDark','uTime'].map(name=>[name,gl.getUniformLocation(program,name)]));
+ const uniforms=Object.fromEntries(['uEnhanced','uRight','uUp','uForward','uHalfFov','uSun','uDark','uTime','uFestival'].map(name=>[name,gl.getUniformLocation(program,name)]));
  const buffer=gl.createBuffer();
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
@@ -80,6 +80,7 @@ function createRenderer(gl){
     gl.uniform3fv(uniforms.uSun,options.sun||[0,-1,0]);
     gl.uniform1f(uniforms.uDark,options.darkness||0);
     gl.uniform1f(uniforms.uTime,options.time||0);
+    gl.uniform1f(uniforms.uFestival,options.festival?1:0);
    }
    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
    gl.disableVertexAttribArray(attr);

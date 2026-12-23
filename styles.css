@@ -568,5 +568,17 @@
  #battleBtn{--cell:14}
  #airshowBtn{--cell:15}
  #festivalViewBtn{--cell:16}
+ #festivalPhotoBtn{--cell:16}
  #fireworksOverheadBtn{--cell:17}
+}
+
+/* A single tap brings the controls back, even when there is no keyboard. */
+#festivalRestore {display:none}
+#app.festival-photo .top-hud,#app.festival-photo .island-menu,
+#app.festival-photo .bottom-ui,#app.festival-photo .toast,
+#app.festival-photo #spaceHud {display:none!important}
+#app.festival-photo #festivalRestore {
+ display:block;position:absolute;inset:0;width:100%;height:100%;z-index:28;
+ padding:0;background:transparent;border:none;box-shadow:none;transform:none;
+ -webkit-tap-highlight-color:transparent;touch-action:manipulation;
 }

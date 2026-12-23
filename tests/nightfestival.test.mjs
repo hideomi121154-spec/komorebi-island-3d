@@ -25,9 +25,9 @@ test('HD night effects are injected before the island engine',()=>{
  const game=source('game.js');
  assert.match(game,/festivalRenderer\.draw\(festivalClock,fireworksIntensity/);
  assert.match(game,/gl\.useProgram\(prog\)/);
- assert.match(game,/FESTIVAL\.burstLighting\(festivalClock,fireworksIntensity\)/);
- assert.match(game,/showToast\('✨ レア花火！/);
- assert.match(game,/playRareChime\(\)/);
+ assert.match(game,/FESTIVAL\.burstLighting\(festivalClock,fireworksIntensity,level\)/);
+ assert.doesNotMatch(game,/レア花火|playRareChime/);
+ assert.match(game,/updateFestivalAudio\(festivalClock,level\)/);
  assert.match(game,/renderQuality\.ratio\(cssW,cssH/);
  assert.match(game,/FESTIVAL\?\.drawCanvas/);
 });
@@ -52,9 +52,9 @@ test('Fireworks rise, burst, fade and react to reduced motion',()=>{
  assert.ok(burst.length>before.length,'burst adds radial spark trails');
  assert.ok(burst.length>rest.length,'burst fades when finished');
  assert.equal(festival.makeParticles(start+500,1,true).length,festival.stars.length*7);
- const lighting=festival.burstLighting(start+100,1);
+ const lighting=festival.burstLighting(1200,1);
  assert.ok(lighting.strength>0&&lighting.strength<=.20);
- assert.equal(festival.burstLighting(start+100,0).strength,0);
+ assert.equal(festival.burstLighting(1200,0).strength,0);
 });
 
 test('Fallback drawing works with screen canvas coordinates',()=>{
@@ -105,39 +105,33 @@ test('3D fireworks exist above the island and can be viewed from overhead',()=>{
  assert.match(game,/festivalViewBtn/);
 });
 
-test('The grand show contains a massive gold top burst, lower red and colored satellites',()=>{
- const pattern=festival.showPattern;
- assert.ok(pattern.length>=9);
- assert.equal(pattern[0].kind,'gold');
- assert.equal(pattern[1].kind,'red');
- assert.ok(pattern[0].y>pattern[1].y);
- assert.ok(pattern[0].r>pattern[1].r);
- assert.ok(pattern.filter(p=>p.kind==='pink').length>=3);
- assert.ok(pattern.filter(p=>p.kind==='green').length>=3);
- assert.ok(pattern.some(p=>p.x<0)&&pattern.some(p=>p.x>0));
- assert.ok(pattern.every(p=>p.r>0&&p.life>=2400&&p.y>10));
- const frame=festival.worldParticles(1800,1,[5,-3]);
- assert.ok(frame.length/8>5000,'many layered streaks rather than one faint 100-dot ring');
- const colors=new Set();
- let fountainCount=0,highCount=0;
+test('Choreography moves from a solo to volleys, then gold with coral and aqua satellites',()=>{
+ assert.equal(festival.SHOW_CYCLE,60000);
+ const events=t=>Array.from(festival.spectacleEventsAt(t),e=>e.spec);
+ assert.deepEqual(events(2100).map(s=>s.kind),['gold']);
+ assert.ok(events(45500).length>=5);
+ const [crown,left,right]=events(54200);
+ assert.equal(crown.kind,'willow');
+ assert.ok(crown.y>left.y&&crown.r>right.r*2);
+ assert.equal(left.kind,'pink');assert.equal(right.kind,'aqua');
+ assert.ok(left.x<0&&right.x>0);
+ const {reflections}=festival.burstLighting(54200,1);
+ assert.ok(reflections[0]>reflections[2]&&reflections[4]>reflections[6]&&reflections[10]>reflections[8]);
+ assert.ok(reflections[3]<0&&reflections[7]===0&&reflections[11]>0);
+ const frame=festival.worldParticles(54200,1,[5,-3]);
+ let low=0,high=0;
  for(let i=0;i<frame.length;i+=8){
-  const x=frame[i],y=frame[i+1],z=frame[i+2];
-  assert.ok(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z));
   assert.ok(frame[i+7]>=0&&frame[i+7]<=1);
-  colors.add([Math.round(frame[i+4]*10),Math.round(frame[i+5]*10),Math.round(frame[i+6]*10)].join('-'));
-  if(y<12)fountainCount++;
-  if(y>23)highCount++;
+  if(frame[i+1]<8)low++;
+  if(frame[i+1]>23)high++;
  }
- assert.ok(colors.size>=5,'gold, red, green, pink and white sparks must coexist');
- assert.ok(fountainCount>=150,'launch fountains should be clearly visible');
- assert.ok(highCount>=800,'upper golden chrysanthemum is a large visible shell');
+ assert.ok(low>150&&high>3000);
 });
 test('Festival loop, phone detail scaling and reduced motion are deterministic',()=>{
  const ms=1800;
  const first=festival.worldParticles(ms,1,[5,-3]);
  assert.deepEqual(Array.from(first),Array.from(festival.worldParticles(ms,1,[5,-3])));
- // Each show has a new rare slot and face; the output remains stable at the same timestamp.
- assert.deepEqual(Array.from(first),Array.from(festival.worldParticles(ms,1,[5,-3])));
+ assert.deepEqual(Array.from(first),Array.from(festival.worldParticles(ms+festival.SHOW_CYCLE,1,[5,-3])));
  const low=festival.worldParticles(ms,1,[5,-3],false,.6);
  assert.ok(low.length<first.length&&low.length>0,'lower-end phones render fewer sparks');
  assert.equal(festival.worldParticles(ms,0,[5,-3]).length,0);
@@ -155,7 +149,7 @@ test('Festival loop, phone detail scaling and reduced motion are deterministic',
 
 test('Spark trails form continuous luminous 3D line segments',()=>{
  const lines=[];
- const points=festival.worldParticles(1850,1,[11,-5],false,1,lines);
+ const points=festival.worldParticles(54200,1,[11,-5],false,1,lines);
  assert.ok(points.length/8>6000);
  assert.ok(lines.length/16>2500,'every shell has real continuous line segments');
  assert.equal(lines.length%16,0);
@@ -171,57 +165,42 @@ test('Spark trails form continuous luminous 3D line segments',()=>{
  assert.match(fireworksModule,/uniform float uLine/);
 });
 
-test('Six rare faces replace six of sixty launches, one per group of ten',()=>{
- assert.equal(festival.showPattern.length,60);
- for(let cycle=0;cycle<12;cycle++){
-  const slots=new Set();
-  for(let group=0;group<6;group++){
-   const selection=festival.rareAtCycle(cycle,group);
-   assert.ok(selection.slot>=group*10&&selection.slot<group*10+10);
-   slots.add(selection.slot);
-   const ms=cycle*festival.SHOW_CYCLE+festival.RARE_AT+group*3000+700;
-   const active=festival.spectacleEventsAt(ms);
-   assert.equal(active.length,1);
-   assert.equal(active[0].index,selection.slot);
-   assert.equal(active[0].spec.faceType,selection.faceType);
-   const points=festival.worldParticles(ms,1,[11,-5]);
-   assert.ok(points.length>0&&points.every(Number.isFinite));
-   assert.ok(points.length/8<11000);
+test('All tiers use fireworks only and the water goes quiet before each repeat',()=>{
+ const kinds=new Set(['gold','red','aqua','green','pink','violet','willow']);
+ assert.ok(festival.showPattern.every(s=>kinds.has(s.kind)&&s.at+s.life<60000));
+ assert.doesNotMatch(source('nightfestival.js'),/face-|FACE_SHAPES|rareAtCycle/);
+ for(let tier=0;tier<=2;tier++){
+  assert.equal(festival.worldParticles(59000,1,[0,0],false,1,null,tier).length,0);
+  assert.equal(festival.burstLighting(59000,1,tier).strength,0);
+  for(let t=0;t<60000;t+=500){
+   assert.ok(festival.spectacleEventsAt(t,tier).every(e=>e.spec.level<=tier));
   }
-  assert.equal(slots.size,6);
  }
 });
-test('Ordinary fireworks finish before the solo rare finale',()=>{
- const before=festival.spectacleEventsAt(festival.RARE_AT-600);
- assert.equal(before.length,0);
- const after=festival.spectacleEventsAt(festival.RARE_AT+festival.RARE_LIFE+10);
- assert.ok(after.every(e=>e.age<0));
-});
-test('WebGL displays only one face outline while Canvas2D fallback retains its own',()=>{
- const cycle=4;
- const ms=cycle*festival.SHOW_CYCLE+festival.RARE_AT+800;
- const fallback=festival.worldParticles(ms,1,[11,-5],false,1,null,true);
- const webgl=festival.worldParticles(ms,1,[11,-5],false,1,null,false);
- assert.ok(fallback.length>webgl.length+150*8,'single WebGL billboard removes repeated eyes, ears and face lines');
- assert.ok(webgl.length>0,'the halo still sparkles in WebGL mode');
- const src=source('nightfestival.js');
- assert.match(src,/worldParticles\(ms,intensity,origin,reducedMotion,detail,lineSegments,false\)/);
- assert.match(src,/if\(includeFaceOutline\)for\(const p of FACE_SHAPES/);
-});
-test('Original round, bunny and cat fireworks have recognizable facial features',()=>{
- for(const kind of festival.FACE_KINDS){
-  const points=festival.FACE_SHAPES[kind];
-  assert.ok(points.length>160&&points.length<340);
-  assert.ok(points.filter(p=>p.color[1]>.80&&p.color[2]>.9).length>=20,'glowing eyes');
-  assert.ok(points.filter(p=>p.color[0]===1&&p.color[1]<.6).length>=24,'pink cheeks');
-  if(kind==='face-bunny')assert.ok(points.some(p=>p.y< -1.1),'long bunny ears');
-  if(kind==='face-cat')assert.ok(points.some(p=>p.y<-.95),'pointed cat ears');
-  assert.ok(points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.size>0));
+test('Completed projects add extra shells without gating the finale',()=>{
+ const count=level=>festival.showPattern.filter(s=>s.level<=level).length;
+ assert.ok(count(2)>count(1)&&count(1)>count(0));
+ for(const tier of [0,1,2]){
+  assert.ok(festival.spectacleEventsAt(54000,tier).some(e=>e.spec.kind==='willow'));
  }
- const s=source('nightfestival.js');
- assert.match(s,/renderFaceTexture\(c,kind\)/);
- assert.match(s,/spec\.kind==='face'\?spec\.faceType:spec\.kind/);
- assert.match(s,/gl\.drawArrays\(gl\.TRIANGLE_STRIP,0,4\)/);
+});
+test('The willow falls under gravity and vanishes completely',()=>{
+ const top=t=>{
+  const frame=festival.worldParticles(t,1);
+  let peak=0;
+  // Measure the moving tips, excluding older, lingering trail samples.
+  for(let i=1;i<frame.length;i+=8)if(frame[i+2]===9)peak=Math.max(peak,frame[i]);
+  return peak;
+ };
+ assert.ok(top(58000)<top(54500)-3);
+ assert.equal(top(58900),0);
+});
+test('Full show stays within the point and line budgets on both detail tiers',()=>{
+ for(const detail of [.6,1])for(let t=700;t<60000;t+=1370){
+  const lines=[],frame=festival.worldParticles(t,1,[11,-54],false,detail,lines,2);
+  assert.ok(frame.length<=15500*detail*8&&lines.length<=15500*detail*16);
+  assert.ok(frame.every(Number.isFinite)&&lines.every(Number.isFinite));
+ }
 });
 
 test('Retina default uses native 3x and high mode holds its quality',()=>{
